@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -78,8 +78,8 @@ outputs  [ recipient(s) in order ][ your change ]
 </code></pre>
 <p>Unit inputs <strong>first</strong>, fee inputs <strong>after</strong>. Then the marked ranges sit at the start of the line and fill the first outputs in order.</p>
 <h2 id="example-split-1000-units-into-600-400">Example: split 1,000 units into 600 + 400</h2>
-<p>Starting point: output <code>03b4ed47…834f:0</code>, value 1,000 sat, marked <code>[0, 1,000)</code>; a plain coin of 50,000 sat to pay the fee.</p>
-<pre><code>inputs   in0  03b4ed47…834f:0   1,000 sat  marked [0, 1,000)
+<p>Starting point: output <code>774046f9…b22b:0</code>, value 1,000 sat, marked <code>[0, 1,000)</code>; a plain coin of 50,000 sat to pay the fee.</p>
+<pre><code>inputs   in0  774046f9…b22b:0   1,000 sat  marked [0, 1,000)
          in1  &lt;plain coin&gt;     50,000 sat
 outputs  out0 → A                 600 sat  → gets [0, 600)
          out1 → B                 400 sat  → gets [0, 400)
@@ -87,7 +87,7 @@ outputs  out0 → A                 600 sat  → gets [0, 600)
 </code></pre>
 <p>Commands:</p>
 <pre><code class="language-bash">bitcoin-cli createpsbt \
-  '[{&quot;txid&quot;:&quot;03b4ed472bd5a7b80120409beab9d2e80976c33355b023cf43e56b632f1d834f&quot;,&quot;vout&quot;:0},
+  '[{&quot;txid&quot;:&quot;774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b&quot;,&quot;vout&quot;:0},
     {&quot;txid&quot;:&quot;&lt;plain txid&gt;&quot;,&quot;vout&quot;:&lt;n&gt;}]' \
   '[{&quot;&lt;address A&gt;&quot;:0.00000600},{&quot;&lt;address B&gt;&quot;:0.00000400},{&quot;&lt;change address&gt;&quot;:0.00049520}]' &gt; xfer.psbt
 bitcoin-cli walletprocesspsbt &quot;$(cat xfer.psbt)&quot; | jq -r .psbt &gt; xfer.signed.psbt
@@ -95,11 +95,12 @@ bitcoin-cli finalizepsbt &quot;$(cat xfer.signed.psbt)&quot; | jq -r .hex &gt; x
 bitcoin-cli decoderawtransaction &quot;$(cat xfer.hex)&quot; | jq '[.vin[] | .txid + &quot;:&quot; + (.vout|tostring)], [.vout[] | .value]'
 </code></pre>
 <p>Expected output — confirm the order before broadcasting:</p>
-<pre><code class="language-json">[ &quot;03b4ed47…834f:0&quot;, &quot;&lt;plain txid&gt;:&lt;n&gt;&quot; ]
+<pre><code class="language-json">[ &quot;774046f9…b22b:0&quot;, &quot;&lt;plain txid&gt;:&lt;n&gt;&quot; ]
 [ 0.00000600, 0.00000400, 0.00049520 ]
 </code></pre>
 <pre><code class="language-bash">bitcoin-cli sendrawtransaction &quot;$(cat xfer.hex)&quot;
 </code></pre>
+<p>PQGrind Labs made this split on regtest with the official client (<code>pqgrind send … 400</code>): transaction <code>f1687e48bc30542cbe3ae05ea3abb549b4f737cccbb91737c49bb7a277e978ef</code> left 600 units on its output 0 and 400 on output 1.</p>
 <p><code>createpsbt</code> keeps the order you give. <code>walletcreatefundedpsbt</code> may add inputs and move change; if you use it, check the decoded order again.</p>
 <h2 id="rules">Rules</h2>
 <table>
@@ -123,7 +124,7 @@ bitcoin-cli decoderawtransaction &quot;$(cat xfer.hex)&quot; | jq '[.vin[] | .tx
 <td>anything beyond the last output is fee and is burned</td>
 </tr>
 <tr>
-<td>Put no <code>PQSB</code> OP_RETURN in transfers</td>
+<td>Put no runestone with tag <code>127</code> in transfers</td>
 <td>not needed; it makes the transaction a mint candidate and a rejection record</td>
 </tr>
 </tbody>
