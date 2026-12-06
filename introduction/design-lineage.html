@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html" aria-current="page">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -83,12 +83,12 @@
 <tbody>
 <tr>
 <td>PQSB-segwit lock with pins</td>
-<td>The PQSB construction published by Espresso Systems</td>
+<td>Lamport one-time signatures [1] → Binohash [5] and QSB [6], which showed that today's Script suffices → PQB [7] → the PQSB construction published by Espresso Systems [8]</td>
 <td>Used as the entry ticket for every mint; Bitcoin consensus itself checks the spend</td>
 </tr>
 <tr>
 <td>Leading zeros in the transaction ID</td>
-<td>Hashcash (1997) → leading zeros in Bitcoin block hashes → Atomicals bitwork</td>
+<td>Pricing via processing [2] → Hashcash, valid when a hash starts with <code>k</code> zero bits [3] → Bitcoin's block proof-of-work, described as "similar to Adam Back's Hashcash" [4] → Atomicals bitwork, the same test on a transaction ID [9]</td>
 <td>The number of zeros <em>is</em> the difficulty; anyone can check a mint by reading its transaction ID</td>
 </tr>
 <tr>
@@ -139,8 +139,21 @@
 </tbody>
 </table>
 <p>See <a href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a> for how the waves map onto Bitcoin's history.</p>
+<h2 id="references">References</h2>
+<p>These works are cited as precedent only. None of their authors is involved with, has reviewed or endorses PQGrind.</p>
+<ol>
+<li>Leslie Lamport, <em>Constructing Digital Signatures from a One Way Function</em>, SRI International technical report CSL-98, 1979.</li>
+<li>Cynthia Dwork and Moni Naor, "Pricing via Processing or Combatting Junk Mail", CRYPTO '92, LNCS 740, pp. 139–147, Springer, 1993. The first proposal to make a sender pay with moderately hard computation.</li>
+<li>Adam Back, Hashcash, announced 1997; "Hashcash – A Denial of Service Counter-Measure", 2002, <a href="http://www.hashcash.org/papers/hashcash.pdf">http://www.hashcash.org/papers/hashcash.pdf</a>. A stamp is valid when its hash starts with <code>k</code> zero bits.</li>
+<li>Satoshi Nakamoto, "Bitcoin: A Peer-to-Peer Electronic Cash System", 2008, §4 Proof-of-Work, <a href="https://bitcoin.org/bitcoin.pdf">https://bitcoin.org/bitcoin.pdf</a>. A block hash must begin with a required number of zero bits. PQGrind's layer 2 applies the same test to a transaction ID; each hex zero is 4 zero bits.</li>
+<li>Robin Linus, "Binohash: Transaction Introspection Without Softforks", <a href="https://robinlinus.com/binohash.pdf">https://robinlinus.com/binohash.pdf</a>.</li>
+<li>Quantum-Safe Bitcoin transactions (QSB), <a href="https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions">https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions</a>.</li>
+<li>Oren Yomtov, "PQB: Efficient post-quantum Bitcoin transactions without softforks", Fireblocks, December 2026, <a href="https://github.com/fireblocks-labs/pqb/blob/main/whitepaper/PQB.pdf">https://github.com/fireblocks-labs/pqb/blob/main/whitepaper/PQB.pdf</a>.</li>
+<li>Espresso Systems, <em>Practical Quantum Safe Bitcoin</em>, December 2026, <a href="https://github.com/EspressoSystems/PQSB">https://github.com/EspressoSystems/PQSB</a>.</li>
+<li>Atomicals Protocol Guide, "Bitwork Mining", <a href="https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html">https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html</a>.</li>
+</ol>
 </article>
-<nav class="pn"><a class="prev" href="../introduction/status-and-scope.html"><span>Previous</span>Status and scope</a><a class="next" href="../introduction/issuance-at-a-glance.html"><span>Next</span>Issuance at a glance</a></nav>
+<nav class="pn"><a class="prev" href="../introduction/status-and-scope.html"><span>Previous</span>Status and scope</a><a class="next" href="../introduction/roadmap.html"><span>Next</span>Roadmap</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
 </main>
 </div>

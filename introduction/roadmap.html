@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html" aria-current="page">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -107,12 +107,19 @@
 </tr>
 </tbody>
 </table>
+<h2 id="what-the-rehearsal-showed">What the rehearsal showed</h2>
+<p>PQGrind Labs rehearsed waves 1 and 2 on regtest with 10 to 20 miners, using 64-bit locks and wave sizes divided by 105 (wave 1 = 30 mints). Details are on <a href="../minting/fees.html#what-the-rehearsal-showed">Fees and costs</a>.</p>
+<ul>
+<li><strong>Wave 1 is limited by block space, not by search.</strong> When blocks had room, the first block after the start took all of wave 1 and more. When blocks were full, wave 1 took 5 blocks.</li>
+<li><strong>For the real wave 1</strong>, 3,150 mints × 1,080 vB ≈ 3.4 million vB, which is at least four blocks that hold nothing else. With ordinary traffic, expect more.</li>
+<li><strong>Mints past the end of a wave.</strong> The zeros are read once per block, so in the block where a wave ends, extra mints still count at the old zeros. In the rehearsal up to 32 such mints passed in one block. Whether to keep this rule is open before the freeze (<a href="../reference/constants.html">Constants</a>).</li>
+</ul>
 <h2 id="the-incentive-address">The incentive address</h2>
 <p>The developers mint like everyone else. A share of their own mints goes to a public incentive address, used for bounties (a second indexer, wallet plug-ins, faster public tools) and puzzles (for example: the first valid mint whose ID starts with <code>000000</code>). The address, the share and the rules are published before <code>H_start</code>. <code>not yet available</code>.</p>
 <h2 id="who-builds-it">Who builds it</h2>
 <p>Started by anonymous developers, run with anonymous contributors. There is no company, no premine, no presale and no allocation. The developers, the contributors and people they know may mint from the start and may sell. Faster private tools may exist, including the developers' own.</p>
 </article>
-<nav class="pn"><a class="prev" href="../introduction/issuance-at-a-glance.html"><span>Previous</span>Issuance at a glance</a><a class="next" href="../concepts/the-lock.html"><span>Next</span>The lock</a></nav>
+<nav class="pn"><a class="prev" href="../introduction/design-lineage.html"><span>Previous</span>Where each idea comes from</a><a class="next" href="../concepts/the-lock.html"><span>Next</span>The lock</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
 </main>
 </div>
