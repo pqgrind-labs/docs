@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -114,30 +114,29 @@ a68801577a7a015879a988015a7a7a015b79a988015d7a7a015e79a98801607a7a016179a988
 44–49  32, 56, 33, 60, 33, ≤1   position 0 (T is 55 at 88-bit)
 50     1,985                lock script
 </code></pre>
-<p>Mainnet item sizes (<code>fa160ab0…57b4</code>, 88-bit): <code>[71, (59,33,60,33,1)×5, (32,59,33,60,33,1)×3, 32,55,33,60,33,1, 1985]</code>.</p>
+<p>Item sizes of a real 80-bit spend (<a href="#a-real-mint">A real mint</a>): <code>[72, (59,33,60,33,1)×5, (32,59,33,60,33,1)×3, 32,56,33,60,33,1, 1985]</code>. At 88 bits the position-0 <code>T</code> is 55 bytes instead of 56.</p>
 <h2 id="short-signature-t-and-opening">Short signature <code>T</code> and opening <code>Σ</code></h2>
 <pre><code>30 L  02 15 3b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63  02 sl s…  01
       └ r = x(½G), 21 bytes                              └ s      └ SIGHASH_ALL
 </code></pre>
 <p><code>T</code> length <code>D_ℓ</code> fixes <code>sl</code>; openings are 60 bytes in all observed spends.</p>
 <h2 id="a-real-mint">A real mint</h2>
-<p>Test-network mint <code>03b4ed472bd5a7b80120409beab9d2e80976c33355b023cf43e56b632f1d834f</code> (scaled-down level 64, first limit 58; layout otherwise identical). Size 4,048 B, weight 4,453, 1,114 vB.</p>
+<p>PQGrind Labs regtest mint <code>774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b</code>: 80-bit lock, Draft C wave 1, claim Format B, block 203. Size 4,014 B, weight 4,320, 1,080 vB.</p>
 <pre><code>02000000                                         version
 0001                                             segwit marker, flag
 01                                               inputs
-  aa56d6d7108fff48634d9ea8fd70d393845c855ecf871409f844f15b53bb074c   prev txid (internal order)
+  4d7fb90f0cd6c15c0792657f1389f7f59da004be6e9adfbd689d55f5a2bd5f8e   prev txid (internal order)
   01000000                                       prev vout 1
   00                                             scriptSig empty
-  d3f60880                                       sequence 0x8008f6d3        (nonce)
-03                                               outputs
-  e803000000000000 16 0014ef2c287d26c67661acdb1a2151b3c5c5fc606441     1,000 sat → units
-  0000000000000000 0d 6a0b50515342024d5051534200                      claim
-  4006000000000000 16 0014ef2c287d26c67661acdb1a2151b3c5c5fc606441     1,600 sat change
+  00000080                                       sequence 0x80000000        (nonce)
+02                                               outputs
+  e803000000000000 16 0014e88122e29a25971c8f66084da515095dbc9a0698     1,000 sat → units
+  0000000000000000 0b 6a5d087fd0a2cd92b4a013                          claim (runestone)
 33                                               51 witness items
-  47 3044…01  3b 3038…01  21 03bd…  3c 3039…01  21 02b7…  01 1d  …  fdc107 14cf540f…ac
-f69a911e                                         locktime 512,858,870      (nonce)
+  48 3045…01  3b 3038…01  21 …  3c 3039…01  21 …  01 2e  …  fdc107 …ac
+5e281528                                         locktime 672,475,230      (nonce)
 </code></pre>
-<p>Input value 5,000 sat, fee 2,400 sat.</p>
+<p>Input value 3,168 sat (<code>R</code> + fee), fee 2,168 sat (2.01 sat/vB). No change output. Witness item sizes: <code>[72, (59,33,60,33,1)×5, (32,59,33,60,33,1)×3, 32,56,33,60,33,1, 1985]</code>.</p>
 </article>
 <nav class="pn"><a class="prev" href="../reference/constants.html"><span>Previous</span>Constants and difficulty (pending freeze)</a><a class="next" href="../reference/error-codes.html"><span>Next</span>Error codes</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>

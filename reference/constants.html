@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -103,7 +103,7 @@
 <tr>
 <td>Script size</td>
 <td>1,985 bytes, 201 counted opcodes</td>
-<td>Espresso mainnet spend <code>fa160ab0…57b4</code></td>
+<td>[P4]; every PQGrind Labs regtest mint</td>
 </tr>
 <tr>
 <td>Accepted levels</td>
@@ -597,6 +597,11 @@ M_max     = 164,850                                   R would be 0 from here on
 <td>Overlap rule when input 0 already carries units in <code>[0, R)</code></td>
 <td>unspecified (ranges merge)</td>
 <td><a href="../protocol/state-transition.html">State transition</a></td>
+</tr>
+<tr>
+<td>Mints past a wave's end in the same block keep the old zeros (up to 32 in one block in the rehearsal)</td>
+<td>kept for now; alternative: judge each mint by its own number</td>
+<td><a href="../concepts/difficulty.html">Difficulty</a>, <a href="../introduction/roadmap.html">Roadmap</a></td>
 </tr>
 <tr>
 <td>Reporting depth ("final after n confirmations")</td>

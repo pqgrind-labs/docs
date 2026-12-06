@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -193,7 +193,7 @@
 <tbody>
 <tr>
 <td>Z1</td>
-<td><code>03b4ed472bd5a7b80120409beab9d2e80976c33355b023cf43e56b632f1d834f</code></td>
+<td><code>060b73e4617f70e1688da62e98ce4279a74336ad5fcb1add3539da81aa5f0ec6</code></td>
 <td>1</td>
 <td>pass</td>
 </tr>
@@ -235,7 +235,7 @@
 </tr>
 </tbody>
 </table>
-<p>Z1 is the real test-network mint below, used here only as a number.</p>
+<p>Z1 is the lab's real wave-2 mint below. Z2 is the same <code>txid</code> judged with <code>zeros = 2</code>.</p>
 <h2 id="wave-and-units-draft-c">Wave and units (Draft C)</h2>
 <p><code>m</code> = valid mints before this one (earlier blocks plus earlier in the same block). <code>zeros</code> is read once per block from <code>m(h)</code>; <code>R</code> from the mint's own <code>m</code>.</p>
 <table>
@@ -478,41 +478,65 @@ print(sum(1000&gt;&gt;next(n for n,e in enumerate(E) if m&lt;e) for m in range(E
 </tbody>
 </table>
 <p>T2 is T1 with the inputs swapped: the marked range sits at line offset <code>[50,000, 51,000)</code>, only its first 520 satoshis fall inside output 2, and the rest falls into the fee. Unit inputs must come first.</p>
-<h2 id="a-real-mint-test-network">A real mint (test network)</h2>
+<h2 id="real-mints-and-rejections-pqgrind-labs-regtest">Real mints and rejections (PQGrind Labs regtest)</h2>
+<p>Recorded on a fresh regtest node, Bitcoin Core 30.0 with default relay policy, 80-bit locks, claim Format B. Every transaction below confirmed in a block. Each mint transaction is 1,080 vB with 51 witness items.</p>
 <table>
 <thead>
 <tr>
-<th>Field</th>
-<th>Value</th>
+<th>#</th>
+<th><code>txid</code></th>
+<th>Rules</th>
+<th>Expected</th>
+<th>Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>txid</code></td>
-<td><code>03b4ed472bd5a7b80120409beab9d2e80976c33355b023cf43e56b632f1d834f</code></td>
+<td>L1</td>
+<td><code>774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b</code></td>
+<td>Draft C as written, wave 1</td>
+<td>valid, mint 1, 1,000 units on output 0</td>
+<td>0 zeros needed, 0 present</td>
 </tr>
 <tr>
-<td>level</td>
-<td>64 (scaled-down test level; not accepted under the frozen rules)</td>
+<td>L2</td>
+<td><code>060b73e4617f70e1688da62e98ce4279a74336ad5fcb1add3539da81aa5f0ec6</code></td>
+<td>Draft C, waves shortened</td>
+<td>valid, mint 2, 500 units on output 0</td>
+<td>wave 2: 1 zero needed, 1 present</td>
 </tr>
 <tr>
-<td>score</td>
-<td>69.0633 (<code>k = 0</code> relative to the test base level)</td>
+<td>L3</td>
+<td><code>97b7400d4f760a0f9a6f9c0b84685597dda39423b7e64f88f564ec2211bbde1b</code></td>
+<td>same</td>
+<td><code>E05</code></td>
+<td>claim <code>6a5d087fd0a2cd92b48015</code>: operation byte <code>T</code>, not <code>M</code></td>
 </tr>
 <tr>
-<td>witness items</td>
-<td>51</td>
+<td>L4</td>
+<td><code>54e94c79b5f1d7e6c86d99a442372d8ce5e68c534dc699965c24c0507f716609</code></td>
+<td>same</td>
+<td><code>E06</code></td>
+<td>runestone at output 0, units output at 1</td>
 </tr>
 <tr>
-<td>claim</td>
-<td>output 1</td>
+<td>L5</td>
+<td><code>6420e2a0ebe0a426016a44db105b458d89d0cf0c7c17b741b1aa72232ba4a226</code></td>
+<td>same</td>
+<td><code>E07</code></td>
+<td>wave 2 needs 1 leading zero; none present</td>
 </tr>
 <tr>
-<td>units</td>
-<td>output 0 receives <code>[0, R)</code></td>
+<td>L6</td>
+<td><code>085b885a1c2406e24b662ee04b8135c5f2e08e13071a51c88261b84760d824fb</code></td>
+<td>same</td>
+<td><code>E08</code></td>
+<td>lock held 439 sat, less than <code>R = 500</code> (relayed at 0.1 sat/vB)</td>
 </tr>
 </tbody>
 </table>
+<p>"Waves shortened" means the Draft C rules with wave ends 1, 3, 5, 7, then +2, so that wave 2 is reachable on regtest. Zeros and units per mint follow Draft C. L3–L6 carried no units on their inputs, so nothing was burned.</p>
+<p>Final state after L1–L6 (height 209): 2 valid mints, 0 burned, rejections <code>E05</code>, <code>E06</code>, <code>E07</code>, <code>E08</code>.</p>
 </article>
 <nav class="pn"><a class="prev" href="../reference/error-codes.html"><span>Previous</span>Error codes</a><a class="next" href="../reference/glossary.html"><span>Next</span>Glossary</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
