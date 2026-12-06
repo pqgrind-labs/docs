@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -178,7 +178,7 @@
 </tr>
 </tbody>
 </table>
-<p>Byte-level example of case 1: <a href="../reference/byte-layouts.html#a-real-mint">Byte layouts</a>.</p>
+<p>Byte-level example of case 1 without change (input 0 worth exactly <code>R</code> + fee, outputs <code>[R, claim]</code>): <a href="../reference/byte-layouts.html#a-real-mint">Byte layouts</a>.</p>
 <h2 id="open-issue-pending-freeze">Open issue (pending freeze)</h2>
 <p>If input 0 of a valid mint <strong>already carries</strong> marked ranges inside <code>[0, R)</code>, <code>MERGE</code> unites them with the new range. <code>mints</code> grows by 1 while the ledger grows by less than <code>R</code>, so <code>mints · R − burned</code> overstates the circulating count. The frozen rule must either reject such mints (a new code) or define the overlap. Until then, minters SHOULD fund input 0 with unmarked satoshis.</p>
 <h2 id="invariants-for-testing">Invariants (for testing)</h2>
