@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction — PQGrind docs</title>
+<meta name="description" content="A token whose mints are Bitcoin transactions that completed a search the Bitcoin network itself enforces.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="docs">
+<header class="dh"><div class="dh-in">
+  <a class="brand" href="index.html"><svg class="lab-mark" viewBox="0 0 32 22" aria-hidden="true"><rect class="pre" x="0" y="8" width="6" height="6"/><rect class="cell" x="10.5" y="0.5" width="5" height="5"/><rect class="cell" x="18.5" y="0.5" width="5" height="5"/><rect class="cell" x="26.5" y="0.5" width="5" height="5"/><rect class="cell" x="10.5" y="8.5" width="5" height="5"/><rect class="cell" x="18.5" y="8.5" width="5" height="5"/><rect class="cell" x="26.5" y="8.5" width="5" height="5"/><rect class="cell" x="10.5" y="16.5" width="5" height="5"/><rect class="cell" x="18.5" y="16.5" width="5" height="5"/><rect class="cell" x="26.5" y="16.5" width="5" height="5"/></svg><span class="lab">PQGrind <i>Docs</i></span></a>
+  <button class="icon-btn" id="menu" aria-label="Contents" aria-expanded="false">≡</button>
+  <nav class="dh-nav"><a href="https://pqgrind.com/">pqgrind.com</a><a href="reference/constants.html">Constants</a><a href="security.html">Risks</a>
+  <button class="icon-btn" id="theme-btn" aria-label="Switch between light and dark" title="Light / dark">◐</button></nav>
+</div></header>
+<div class="dw">
+<aside class="ds" id="ds">
+<a class="d0" href="index.html" aria-current="page">Introduction</a>
+<a class="d0" href="introduction/status-and-scope.html">Status and scope</a>
+<a class="d0" href="introduction/design-lineage.html">Where each idea comes from</a>
+<a class="d0" href="introduction/issuance-at-a-glance.html">Issuance at a glance</a>
+<a class="d0" href="introduction/roadmap.html">Roadmap</a>
+<div class="dg">Concepts</div>
+<a class="d0" href="concepts/the-lock.html">The lock</a>
+<a class="d0" href="concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="concepts/units.html">Units ride on satoshis</a>
+<a class="d0" href="concepts/difficulty.html">Difficulty</a>
+<a class="d0" href="concepts/companion-rune.html">Companion rune (dual mining)</a>
+<div class="dg">Protocol Specification</div>
+<a class="d0" href="protocol/index.html">Overview and conformance</a>
+<a class="d1" href="protocol/claim-output.html">Claim output</a>
+<a class="d1" href="protocol/valid-mint.html">Valid mint</a>
+<a class="d1" href="protocol/score.html">Score</a>
+<a class="d1" href="protocol/state-transition.html">State transition</a>
+<a class="d1" href="protocol/reorganizations.html">Reorganizations</a>
+<div class="dg">Indexer</div>
+<a class="d0" href="indexer/data-model.html">Data model</a>
+<a class="d0" href="indexer/scan.html">Scanning blocks</a>
+<a class="d0" href="indexer/judgment.html">Judgment pseudocode</a>
+<a class="d0" href="indexer/state-digest.html">State digest</a>
+<a class="d0" href="indexer/replay-and-compare.html">Replay and compare</a>
+<a class="d0" href="indexer/api.html">HTTP API</a>
+<div class="dg">Official Client</div>
+<a class="d0" href="client/index.html">Official client</a>
+<div class="dg">Minting Guide</div>
+<a class="d0" href="minting/before-you-start.html">Before you start</a>
+<a class="d0" href="minting/step-by-step.html">Mint step by step</a>
+<a class="d0" href="minting/fees.html">Fees and costs</a>
+<a class="d0" href="minting/troubleshooting.html">Troubleshooting</a>
+<div class="dg">Wallet &amp; Transfers</div>
+<a class="d0" href="wallet/holding-units.html">Holding units</a>
+<a class="d0" href="wallet/transfers.html">Transfers and splits</a>
+<div class="dg">Market</div>
+<a class="d0" href="market/psbt-formats.html">PSBT formats</a>
+<div class="dg">Reference</div>
+<a class="d0" href="reference/constants.html">Constants and difficulty (pending freeze)</a>
+<a class="d0" href="reference/byte-layouts.html">Byte layouts</a>
+<a class="d0" href="reference/error-codes.html">Error codes</a>
+<a class="d0" href="reference/test-vectors.html">Test vectors</a>
+<a class="d0" href="reference/glossary.html">Glossary</a>
+<div class="dg">More</div>
+<a class="d0" href="security.html">Security and risks</a>
+<a class="d0" href="faq.html">FAQ</a>
+<a class="d0" href="changelog.html">Changelog</a>
+</aside>
+<main class="dm">
+<article class="prose">
+<h1 id="introduction">Introduction</h1>
+<p>PQGrind is an unofficial, independent public experiment on Bitcoin; its units have the ticker <strong>PQSB</strong>. It combines a quantum-resistant lock, leading-zero proof of work, colored satoshis, a Runes-readable claim and Bitcoin-style halving (<a href="introduction/design-lineage.html">Where each idea comes from</a>). A <strong>mint</strong> is an ordinary Bitcoin transaction that:</p>
+<ol>
+<li>spends, in input 0, a <em>PQSB-segwit lock with pins</em> — a script published by Espresso Systems that Bitcoin nodes reject unless the spender searched for a transaction with a rare property;</li>
+<li>has a transaction ID starting with as many zeros as the current wave asks for;</li>
+<li>carries a claim in an <code>OP_RETURN</code> output (a Runes runestone), optionally minting a companion rune too.</li>
+</ol>
+<p>A valid mint marks <code>R</code> satoshis of input 0. Marked satoshis are the token's <strong>units</strong>; they travel with Bitcoin outputs first-in first-out, so holding and sending units is holding and sending Bitcoin outputs.</p>
+<pre><code>          layer 1: enforced by Bitcoin consensus         layer 2: enforced by indexers
+          ───────────────────────────────────────        ──────────────────────────────────
+ search → script accepts the spend at level β     →     txid starts with enough zeros  →  R units on vout[0]
+</code></pre>
+<h2 id="contents-of-this-manual">Contents of this manual</h2>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>For whom</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="concepts/the-lock.html">Concepts</a></td>
+<td>everyone</td>
+<td>the lock, the two layers of work, units, difficulty</td>
+</tr>
+<tr>
+<td><a href="protocol/index.html">Protocol Specification</a></td>
+<td>implementers</td>
+<td>the normative rules: claim bytes, valid-mint conditions, score arithmetic, state transition, reorgs</td>
+</tr>
+<tr>
+<td><a href="indexer/data-model.html">Indexer</a></td>
+<td>operators, auditors</td>
+<td>data model, scan loop, judgment pseudocode, replay, API</td>
+</tr>
+<tr>
+<td><a href="client/index.html">Official client</a></td>
+<td>minters</td>
+<td>the planned one-command miner and wallet</td>
+</tr>
+<tr>
+<td><a href="minting/before-you-start.html">Minting Guide</a></td>
+<td>minters</td>
+<td>commands and expected output for each step</td>
+</tr>
+<tr>
+<td><a href="wallet/holding-units.html">Wallet &amp; Transfers</a></td>
+<td>holders</td>
+<td>how not to lose units, how to split and send</td>
+</tr>
+<tr>
+<td><a href="market/psbt-formats.html">Market</a></td>
+<td>traders, wallet authors</td>
+<td>the exact PSBT layouts for listing and buying</td>
+</tr>
+<tr>
+<td><a href="reference/constants.html">Reference</a></td>
+<td>everyone</td>
+<td>constants (pending freeze), byte layouts, error codes, test vectors, glossary</td>
+</tr>
+</tbody>
+</table>
+<p>Every issuance number — units per mint, number of mints, difficulty schedule, start height — appears only on <a href="reference/constants.html">Constants and difficulty</a>. Other pages use symbols (<code>R</code>, <code>M_max</code>, <code>W</code>, <code>H_start</code>).</p>
+<h2 id="read-this-first">Read this first</h2>
+<ul>
+<li><strong>Not affiliated.</strong> No relationship with Espresso Systems, with the authors of PQSB, PQB, QSB or Binohash, or with the Atomicals project. None of them has reviewed or endorsed this experiment.</li>
+<li><strong>Started by anonymous developers, run with anonymous contributors.</strong> There is no company, no premine, no presale and no allocation. The developers, the contributors and people they know may mint from the start and may sell.</li>
+<li><strong>No value is promised.</strong> Every mint pays Bitcoin fees; units may be worth nothing.</li>
+<li><strong>Nothing is frozen yet.</strong> See <a href="introduction/status-and-scope.html">Status and scope</a>.</li>
+<li>Features marked <code>not yet available</code> do not exist yet. Do not rely on them.</li>
+</ul>
+<h2 id="where-this-manual-lives">Where this manual lives</h2>
+<p>The manual is at <a href="https://docs.pqgrind.com">https://docs.pqgrind.com</a>, on the project website. The same pages are also on GitBook. Addresses linked from docs.pqgrind.com are official.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>Construction: Espresso Systems, <em>Practical Quantum Safe Bitcoin</em> (December 2026), <a href="https://github.com/EspressoSystems/PQSB">https://github.com/EspressoSystems/PQSB</a>. Section numbers in this manual (<code>§5.2.4</code>, <code>Table 1</code>, …) refer to that paper.</li>
+<li>Precedent for indexer-checked transaction-ID work: Atomicals "bitwork", <a href="https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html">https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html</a>.</li>
+<li>Protocol description: the v2 whitepaper accompanying this manual.</li>
+</ul>
+</article>
+<nav class="pn"><span></span><a class="next" href="introduction/status-and-scope.html"><span>Next</span>Status and scope</a></nav>
+<footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
+</main>
+</div>
+
+<script>
+(function(){var d=document.getElementById("ds"),a=d.querySelector("[aria-current]");if(a)d.scrollTop=a.offsetTop-d.clientHeight/3})();
+document.getElementById("menu").onclick=function(){var o=document.body.classList.toggle("nav-open");this.setAttribute("aria-expanded",o)};
+document.getElementById("theme-btn").onclick=function(){var r=document.documentElement,d=r.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"),n=d==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+</script>
+</body>
+</html>
