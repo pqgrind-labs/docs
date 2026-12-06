@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constants and difficulty (pending freeze) — PQGrind docs</title>
+<meta name="description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="docs">
+<header class="dh"><div class="dh-in">
+  <a class="brand" href="../index.html"><svg class="lab-mark" viewBox="0 0 32 22" aria-hidden="true"><rect class="pre" x="0" y="8" width="6" height="6"/><rect class="cell" x="10.5" y="0.5" width="5" height="5"/><rect class="cell" x="18.5" y="0.5" width="5" height="5"/><rect class="cell" x="26.5" y="0.5" width="5" height="5"/><rect class="cell" x="10.5" y="8.5" width="5" height="5"/><rect class="cell" x="18.5" y="8.5" width="5" height="5"/><rect class="cell" x="26.5" y="8.5" width="5" height="5"/><rect class="cell" x="10.5" y="16.5" width="5" height="5"/><rect class="cell" x="18.5" y="16.5" width="5" height="5"/><rect class="cell" x="26.5" y="16.5" width="5" height="5"/></svg><span class="lab">PQGrind <i>Docs</i></span></a>
+  <button class="icon-btn" id="menu" aria-label="Contents" aria-expanded="false">≡</button>
+  <nav class="dh-nav"><a href="https://pqgrind.com/">pqgrind.com</a><a href="../reference/constants.html">Constants</a><a href="../security.html">Risks</a>
+  <button class="icon-btn" id="theme-btn" aria-label="Switch between light and dark" title="Light / dark">◐</button></nav>
+</div></header>
+<div class="dw">
+<aside class="ds" id="ds">
+<a class="d0" href="../index.html">Introduction</a>
+<a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
+<a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
+<a class="d0" href="../introduction/roadmap.html">Roadmap</a>
+<div class="dg">Concepts</div>
+<a class="d0" href="../concepts/the-lock.html">The lock</a>
+<a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
+<a class="d0" href="../concepts/difficulty.html">Difficulty</a>
+<a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
+<div class="dg">Protocol Specification</div>
+<a class="d0" href="../protocol/index.html">Overview and conformance</a>
+<a class="d1" href="../protocol/claim-output.html">Claim output</a>
+<a class="d1" href="../protocol/valid-mint.html">Valid mint</a>
+<a class="d1" href="../protocol/score.html">Score</a>
+<a class="d1" href="../protocol/state-transition.html">State transition</a>
+<a class="d1" href="../protocol/reorganizations.html">Reorganizations</a>
+<div class="dg">Indexer</div>
+<a class="d0" href="../indexer/data-model.html">Data model</a>
+<a class="d0" href="../indexer/scan.html">Scanning blocks</a>
+<a class="d0" href="../indexer/judgment.html">Judgment pseudocode</a>
+<a class="d0" href="../indexer/state-digest.html">State digest</a>
+<a class="d0" href="../indexer/replay-and-compare.html">Replay and compare</a>
+<a class="d0" href="../indexer/api.html">HTTP API</a>
+<div class="dg">Official Client</div>
+<a class="d0" href="../client/index.html">Official client</a>
+<div class="dg">Minting Guide</div>
+<a class="d0" href="../minting/before-you-start.html">Before you start</a>
+<a class="d0" href="../minting/step-by-step.html">Mint step by step</a>
+<a class="d0" href="../minting/fees.html">Fees and costs</a>
+<a class="d0" href="../minting/troubleshooting.html">Troubleshooting</a>
+<div class="dg">Wallet &amp; Transfers</div>
+<a class="d0" href="../wallet/holding-units.html">Holding units</a>
+<a class="d0" href="../wallet/transfers.html">Transfers and splits</a>
+<div class="dg">Market</div>
+<a class="d0" href="../market/psbt-formats.html">PSBT formats</a>
+<div class="dg">Reference</div>
+<a class="d0" href="../reference/constants.html" aria-current="page">Constants and difficulty (pending freeze)</a>
+<a class="d0" href="../reference/byte-layouts.html">Byte layouts</a>
+<a class="d0" href="../reference/error-codes.html">Error codes</a>
+<a class="d0" href="../reference/test-vectors.html">Test vectors</a>
+<a class="d0" href="../reference/glossary.html">Glossary</a>
+<div class="dg">More</div>
+<a class="d0" href="../security.html">Security and risks</a>
+<a class="d0" href="../faq.html">FAQ</a>
+<a class="d0" href="../changelog.html">Changelog</a>
+</aside>
+<main class="dm">
+<article class="prose">
+<h1 id="constants-and-difficulty-pending-freeze">Constants and difficulty (pending freeze)</h1>
+<div class="alert danger">
+<p><strong>Important</strong></p>
+<p><strong>Pending freeze.</strong> Every number on this page may change before the start height is announced. This is the <strong>only</strong> page that states issuance numbers; every other page refers here by symbol. Three internal drafts exist. Draft C is the current proposal; none is frozen.</p>
+</div>
+<h2 id="fixed-by-the-construction-not-issuance-will-not-change">Fixed by the construction (not issuance; will not change)</h2>
+<table>
+<thead>
+<tr>
+<th>Symbol</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>N</code>, <code>h</code>, <code>c</code></td>
+<td>79, 9, 4</td>
+<td>[P4 Table 1]</td>
+</tr>
+<tr>
+<td><code>D_ℓ</code> at 80-bit</td>
+<td>56, 59 × 8</td>
+<td>[P4 Table 1]</td>
+</tr>
+<tr>
+<td><code>D_ℓ</code> at 88-bit</td>
+<td>55, 59 × 8</td>
+<td>[P4 Table 1]</td>
+</tr>
+<tr>
+<td>Script size</td>
+<td>1,985 bytes, 201 counted opcodes</td>
+<td>Espresso mainnet spend <code>fa160ab0…57b4</code></td>
+</tr>
+<tr>
+<td>Accepted levels</td>
+<td>80, 88</td>
+<td>this protocol</td>
+</tr>
+<tr>
+<td><code>ONE</code></td>
+<td>2^16</td>
+<td>this protocol</td>
+</tr>
+<tr>
+<td>Claim script</td>
+<td>Format B (runestone, proposed): <code>6a5d087fd0a2cd92b4a013</code>; Format A (test network): <code>6a0b50515342024d5051534200</code></td>
+<td>this protocol (choice pending freeze)</td>
+</tr>
+<tr>
+<td>Protocol name</td>
+<td>PQGrind</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Ticker</td>
+<td><code>PQSB</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="issuance-draft-c-current-proposal-leading-zero-waves-pending-freeze">Issuance, Draft C (current proposal): leading-zero waves — pending freeze</h2>
+<p>The issuance follows the shape of Bitcoin's: <strong>each wave asks for one more leading zero in the transaction ID and pays half as many units per mint.</strong> After wave 5 the halving continues on its own, so the tail stays open while becoming harder each wave.</p>
+<h3 id="the-rule">The rule</h3>
+<pre><code>END[1..4] = 3,150 · 17,850 · 38,850 · 64,050         end of waves 1–4 (cumulative mints)
+END[n]    = END[n−1] + 16,800                         for n ≥ 5
+wave(m)   = smallest n ≥ 1 with m &lt; END[n]
+zeros(m)  = wave(m) − 1
+R(m)      = 1,000 &gt;&gt; zeros(m)                         integer halving, as in Bitcoin
+txid rule = int(txid, display order) &lt; 16^(64 − zeros)   i.e. at least `zeros` leading hex zeros
+M_max     = 164,850                                   R would be 0 from here on
+β_min     = 80 in every wave; 88-bit locks are accepted and get no extra credit
+</code></pre>
+<ul>
+<li><code>zeros</code> is read once per block, from <code>m(h)</code> = valid mints in earlier blocks (as on <a href="../concepts/difficulty.html#when-it-is-read">Difficulty</a>).</li>
+<li><code>R</code> is taken from the mint's own number (<code>m(h)</code> plus valid mints earlier in the same block), so the total is exact.</li>
+<li>The <code>txid</code> rule replaces the score threshold. It equals <code>score_fp ≥ ONE · 16^zeros</code> at 80 bits except at the single value <code>txid = 16^(64 − zeros)</code>, which Draft C rejects.</li>
+</ul>
+<h3 id="waves">Waves</h3>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Mints</th>
+<th>Count</th>
+<th>Units per mint</th>
+<th>Units in wave</th>
+<th>Share of 21,000,000</th>
+<th><code>txid</code> starts with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1 – 3,150</td>
+<td>3,150</td>
+<td>1,000</td>
+<td>3,150,000</td>
+<td>15.0 %</td>
+<td>anything</td>
+</tr>
+<tr>
+<td>2</td>
+<td>3,151 – 17,850</td>
+<td>14,700</td>
+<td>500</td>
+<td>7,350,000</td>
+<td>35.0 %</td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>17,851 – 38,850</td>
+<td>21,000</td>
+<td>250</td>
+<td>5,250,000</td>
+<td>25.0 %</td>
+<td><code>00</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>38,851 – 64,050</td>
+<td>25,200</td>
+<td>125</td>
+<td>3,150,000</td>
+<td>15.0 %</td>
+<td><code>000</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>64,051 – 80,850</td>
+<td>16,800</td>
+<td>62</td>
+<td>1,041,600</td>
+<td>4.96 %</td>
+<td><code>0000</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>80,851 – 97,650</td>
+<td>16,800</td>
+<td>31</td>
+<td>520,800</td>
+<td>2.48 %</td>
+<td><code>00000</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>97,651 – 114,450</td>
+<td>16,800</td>
+<td>15</td>
+<td>252,000</td>
+<td>1.20 %</td>
+<td><code>000000</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>114,451 – 131,250</td>
+<td>16,800</td>
+<td>7</td>
+<td>117,600</td>
+<td>0.56 %</td>
+<td><code>0000000</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>131,251 – 148,050</td>
+<td>16,800</td>
+<td>3</td>
+<td>50,400</td>
+<td>0.24 %</td>
+<td><code>00000000</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>148,051 – 164,850</td>
+<td>16,800</td>
+<td>1</td>
+<td>16,800</td>
+<td>0.08 %</td>
+<td><code>000000000</code></td>
+</tr>
+<tr>
+<td></td>
+<td><strong>total</strong></td>
+<td><strong>164,850</strong></td>
+<td></td>
+<td><strong>20,899,200</strong></td>
+<td>99.5 %</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>As in Bitcoin, integer halving makes the final total fall just below the round number (Bitcoin: 20,999,999.9769 of 21,000,000).</p>
+<h3 id="draft-c-expected-work-model-not-measurement">Draft C, expected work (model, not measurement)</h3>
+<p>From the paper's Table 1 timings at 80 bits (RTX 5090 0.9 s, Apple M3 72 s); each leading zero multiplies the work by 16.</p>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Trials per mint</th>
+<th>Per mint, RTX 5090</th>
+<th>Per mint, M3</th>
+<th>Whole wave, RTX 5090</th>
+<th>Block space (≈ 1,114 vB per mint)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2^31.79</td>
+<td>≈ 0.9 s</td>
+<td>≈ 72 s</td>
+<td>≈ 0.8 h</td>
+<td>≈ 3.5 M vB</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2^35.79</td>
+<td>≈ 14 s</td>
+<td>≈ 19 min</td>
+<td>≈ 59 h</td>
+<td>≈ 16.4 M vB</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2^39.79</td>
+<td>≈ 3.8 min</td>
+<td>≈ 5.1 h</td>
+<td>≈ 56 card-days</td>
+<td>≈ 23.4 M vB</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2^43.79</td>
+<td>≈ 61 min</td>
+<td>≈ 3.4 days</td>
+<td>≈ 2.9 card-years</td>
+<td>≈ 28.1 M vB</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2^47.79</td>
+<td>≈ 16 h</td>
+<td>≈ 55 days</td>
+<td>≈ 31 card-years</td>
+<td>≈ 18.7 M vB</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2^51.79</td>
+<td>≈ 11 days</td>
+<td>≈ 2.4 years</td>
+<td>≈ 500 card-years</td>
+<td>≈ 18.7 M vB</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2^55.79</td>
+<td>≈ 175 days</td>
+<td>≈ 38 years</td>
+<td>≈ 8,000 card-years</td>
+<td>≈ 18.7 M vB</td>
+</tr>
+<tr>
+<td>8 – 10</td>
+<td>×16 per wave</td>
+<td>≈ 7.7 years and up</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>In practice waves 1–6 can be completed; wave 7 yields occasional mints; waves 8–10 stay open on paper only.</p>
+<h3 id="comparison-with-bitcoin">Comparison with Bitcoin</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Bitcoin</th>
+<th>Draft C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Payout</td>
+<td>block subsidy halves every 210,000 blocks</td>
+<td>units per mint halve every wave</td>
+</tr>
+<tr>
+<td>First period</td>
+<td>2009–2012, 50 % of supply</td>
+<td>waves 1 + 2, 50 %</td>
+</tr>
+<tr>
+<td>Second period</td>
+<td>2012–2016, 25 %</td>
+<td>wave 3, 25 %</td>
+</tr>
+<tr>
+<td>Later periods</td>
+<td>12.5 %, 6.25 %, …</td>
+<td>wave 4, 15 %; wave 5 onward halves from 5 %</td>
+</tr>
+<tr>
+<td>Difficulty</td>
+<td>retargeted every 2,016 blocks to keep ≈ 10 minutes; leading zeros grew from 8 to ≈ 19–20 hex digits</td>
+<td>fixed per wave: one more leading hex zero each wave</td>
+</tr>
+<tr>
+<td>Period length</td>
+<td>fixed in blocks (≈ 4 years)</td>
+<td>ends when the wave's mints are done</td>
+</tr>
+<tr>
+<td>End</td>
+<td>subsidy reaches 0 after 33 halvings</td>
+<td><code>R</code> reaches 0 after wave 10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="issuance-earlier-drafts-a-and-b">Issuance, earlier drafts A and B</h2>
+<table>
+<thead>
+<tr>
+<th>Symbol</th>
+<th>Meaning</th>
+<th>Draft A (three waves)</th>
+<th>Draft B (Bitcoin-style)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>H_start</code></td>
+<td>first height examined</td>
+<td>not set</td>
+<td>not set</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td>units per mint</td>
+<td>1,000</td>
+<td>1,000, halving every 105,000 mints</td>
+</tr>
+<tr>
+<td><code>M_max</code></td>
+<td>number of mints</td>
+<td>21,000</td>
+<td>until the halving schedule runs out</td>
+</tr>
+<tr>
+<td>Supply</td>
+<td></td>
+<td>21,000,000</td>
+<td>210,000,000 (limit just below, as in Bitcoin)</td>
+</tr>
+<tr>
+<td>Schedule</td>
+<td></td>
+<td><code>W</code> below</td>
+<td>retarget every 2,016 mints toward 2,016 blocks; factor clamped to [¼, 4]; if a period exceeds 8,064 blocks, divide by 4</td>
+</tr>
+<tr>
+<td><code>D</code> at start</td>
+<td></td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Ledger model</td>
+<td></td>
+<td>units follow satoshis (<a href="../protocol/state-transition.html">State transition</a>)</td>
+<td>balances by address with a 19-byte transfer claim — <strong>not</strong> re-specified for this manual</td>
+</tr>
+</tbody>
+</table>
+<h3 id="draft-a-schedule-w">Draft A schedule <code>W</code></h3>
+<p><code>difficulty_for(m)</code> = multiplier of the first row with <code>m &lt; end</code>; <code>m</code> = valid mints in earlier blocks.</p>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Mints</th>
+<th>Count</th>
+<th>Share of supply</th>
+<th><code>D</code></th>
+<th>Minimum level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1 – 12,000</td>
+<td>12,000</td>
+<td>57.1 %</td>
+<td>1</td>
+<td>80</td>
+</tr>
+<tr>
+<td>2</td>
+<td>12,001 – 18,000</td>
+<td>6,000</td>
+<td>28.6 %</td>
+<td>32</td>
+<td>80</td>
+</tr>
+<tr>
+<td>3</td>
+<td>18,001 – 21,000</td>
+<td>3,000</td>
+<td>14.3 %</td>
+<td>1,024</td>
+<td>88</td>
+</tr>
+</tbody>
+</table>
+<h3 id="draft-a-expected-work-model-not-measurement">Draft A, expected work (model, not measurement)</h3>
+<p>From the paper's Table 1 timings (RTX 5090: 0.9 s at 80-bit, 3.9 min at 88-bit; Apple M3: 72 s and 5.1 h) multiplied by the layer-2 factor:</p>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Trials per mint</th>
+<th>Per mint, RTX 5090</th>
+<th>Per mint, M3</th>
+<th>Whole wave, RTX 5090-hours</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2^31.79</td>
+<td>≈ 0.9 s</td>
+<td>≈ 72 s</td>
+<td>≈ 3</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2^36.79</td>
+<td>≈ 29 s</td>
+<td>≈ 38 min</td>
+<td>≈ 48</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2^41.79</td>
+<td>≈ 15.6 min</td>
+<td>≈ 20.4 h</td>
+<td>≈ 780</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Observation.</strong> Wave 1 issues 57 % of supply at about one GPU-second per mint (≈ 3 GPU-hours for the whole wave). At that cost the binding constraints are block space, fee bidding and tooling, not search. Whoever is ready at <code>H_start</code> with scripts and fee budget can take most of wave 1 within a few blocks — including the developers.</p>
+<h3 id="draft-b-notes">Draft B notes</h3>
+<ul>
+<li>Earlier internal version; its retarget simulation predates the lock with pins and the satoshi-based ledger.</li>
+<li>Retarget counts mints, not blocks, so a period ends only when 2,016 mints have happened; the 8,064-block fallback prevents a permanent stall.</li>
+</ul>
+<h2 id="companion-rune-pending-freeze">Companion rune — pending freeze</h2>
+<p>Applies only if claim Format B is chosen. See <a href="../concepts/companion-rune.html">Companion rune</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Proposal</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td>not chosen</td>
+<td>must be unlocked at the etching height; avoid any term linked to an identity</td>
+</tr>
+<tr>
+<td>Premine</td>
+<td>0</td>
+<td>no allocation</td>
+</tr>
+<tr>
+<td>Mint terms</td>
+<td>open; <code>amount</code> per mint and <code>cap</code> not chosen</td>
+<td>anyone can mint while open, PQSB or not</td>
+</tr>
+<tr>
+<td>Mint window</td>
+<td><code>HeightStart ≤ H_start</code>; end not chosen</td>
+<td></td>
+</tr>
+<tr>
+<td>Divisibility, symbol</td>
+<td>not chosen</td>
+<td></td>
+</tr>
+<tr>
+<td>Rune id</td>
+<td>known only after etching</td>
+<td>goes into every Format B claim as tag 20</td>
+</tr>
+</tbody>
+</table>
+<h2 id="other-items-pending-freeze">Other items pending freeze</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Current state</th>
+<th>Where used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claim format: B (runestone, tag 127) or A (direct push)</td>
+<td>B proposed</td>
+<td><a href="../protocol/claim-output.html">Claim output</a></td>
+</tr>
+<tr>
+<td>Runes tag <code>127</code> stays unassigned</td>
+<td>Runes says unused tags may be assigned later</td>
+<td><a href="../protocol/claim-output.html#runes-rules-this-relies-on">Claim output</a></td>
+</tr>
+<tr>
+<td>Overlap rule when input 0 already carries units in <code>[0, R)</code></td>
+<td>unspecified (ranges merge)</td>
+<td><a href="../protocol/state-transition.html">State transition</a></td>
+</tr>
+<tr>
+<td>Reporting depth ("final after n confirmations")</td>
+<td>none</td>
+<td><a href="../protocol/reorganizations.html">Reorganizations</a></td>
+</tr>
+<tr>
+<td>State-digest format</td>
+<td>proposal only</td>
+<td><a href="../indexer/state-digest.html">State digest</a></td>
+</tr>
+<tr>
+<td><code>txid</code> byte-order sentence</td>
+<td>display order, big-endian</td>
+<td><a href="../protocol/index.html">Overview</a></td>
+</tr>
+<tr>
+<td>API <code>txid_target</code> off by one</td>
+<td>shows bound − 1</td>
+<td><a href="../protocol/score.html#implementation-note">Score</a></td>
+</tr>
+<tr>
+<td>Test-vector file and its hash</td>
+<td>not published</td>
+<td><a href="../reference/test-vectors.html">Test vectors</a></td>
+</tr>
+<tr>
+<td>Rejection codes <code>E02</code>–<code>E09</code></td>
+<td>proposed</td>
+<td><a href="../reference/error-codes.html">Error codes</a></td>
+</tr>
+</tbody>
+</table>
+</article>
+<nav class="pn"><a class="prev" href="../market/psbt-formats.html"><span>Previous</span>PSBT formats</a><a class="next" href="../reference/byte-layouts.html"><span>Next</span>Byte layouts</a></nav>
+<footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
+</main>
+</div>
+
+<script>
+(function(){var d=document.getElementById("ds"),a=d.querySelector("[aria-current]");if(a)d.scrollTop=a.offsetTop-d.clientHeight/3})();
+document.getElementById("menu").onclick=function(){var o=document.body.classList.toggle("nav-open");this.setAttribute("aria-expanded",o)};
+document.getElementById("theme-btn").onclick=function(){var r=document.documentElement,d=r.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"),n=d==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+</script>
+</body>
+</html>
