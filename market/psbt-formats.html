@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSBT formats — PQGrind docs</title>
+<meta name="description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="docs">
+<header class="dh"><div class="dh-in">
+  <a class="brand" href="../index.html"><svg class="lab-mark" viewBox="0 0 32 22" aria-hidden="true"><rect class="pre" x="0" y="8" width="6" height="6"/><rect class="cell" x="10.5" y="0.5" width="5" height="5"/><rect class="cell" x="18.5" y="0.5" width="5" height="5"/><rect class="cell" x="26.5" y="0.5" width="5" height="5"/><rect class="cell" x="10.5" y="8.5" width="5" height="5"/><rect class="cell" x="18.5" y="8.5" width="5" height="5"/><rect class="cell" x="26.5" y="8.5" width="5" height="5"/><rect class="cell" x="10.5" y="16.5" width="5" height="5"/><rect class="cell" x="18.5" y="16.5" width="5" height="5"/><rect class="cell" x="26.5" y="16.5" width="5" height="5"/></svg><span class="lab">PQGrind <i>Docs</i></span></a>
+  <button class="icon-btn" id="menu" aria-label="Contents" aria-expanded="false">≡</button>
+  <nav class="dh-nav"><a href="https://pqgrind.com/">pqgrind.com</a><a href="../reference/constants.html">Constants</a><a href="../security.html">Risks</a>
+  <button class="icon-btn" id="theme-btn" aria-label="Switch between light and dark" title="Light / dark">◐</button></nav>
+</div></header>
+<div class="dw">
+<aside class="ds" id="ds">
+<a class="d0" href="../index.html">Introduction</a>
+<a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
+<a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
+<a class="d0" href="../introduction/roadmap.html">Roadmap</a>
+<div class="dg">Concepts</div>
+<a class="d0" href="../concepts/the-lock.html">The lock</a>
+<a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
+<a class="d0" href="../concepts/difficulty.html">Difficulty</a>
+<a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
+<div class="dg">Protocol Specification</div>
+<a class="d0" href="../protocol/index.html">Overview and conformance</a>
+<a class="d1" href="../protocol/claim-output.html">Claim output</a>
+<a class="d1" href="../protocol/valid-mint.html">Valid mint</a>
+<a class="d1" href="../protocol/score.html">Score</a>
+<a class="d1" href="../protocol/state-transition.html">State transition</a>
+<a class="d1" href="../protocol/reorganizations.html">Reorganizations</a>
+<div class="dg">Indexer</div>
+<a class="d0" href="../indexer/data-model.html">Data model</a>
+<a class="d0" href="../indexer/scan.html">Scanning blocks</a>
+<a class="d0" href="../indexer/judgment.html">Judgment pseudocode</a>
+<a class="d0" href="../indexer/state-digest.html">State digest</a>
+<a class="d0" href="../indexer/replay-and-compare.html">Replay and compare</a>
+<a class="d0" href="../indexer/api.html">HTTP API</a>
+<div class="dg">Official Client</div>
+<a class="d0" href="../client/index.html">Official client</a>
+<div class="dg">Minting Guide</div>
+<a class="d0" href="../minting/before-you-start.html">Before you start</a>
+<a class="d0" href="../minting/step-by-step.html">Mint step by step</a>
+<a class="d0" href="../minting/fees.html">Fees and costs</a>
+<a class="d0" href="../minting/troubleshooting.html">Troubleshooting</a>
+<div class="dg">Wallet &amp; Transfers</div>
+<a class="d0" href="../wallet/holding-units.html">Holding units</a>
+<a class="d0" href="../wallet/transfers.html">Transfers and splits</a>
+<div class="dg">Market</div>
+<a class="d0" href="../market/psbt-formats.html" aria-current="page">PSBT formats</a>
+<div class="dg">Reference</div>
+<a class="d0" href="../reference/constants.html">Constants and difficulty (pending freeze)</a>
+<a class="d0" href="../reference/byte-layouts.html">Byte layouts</a>
+<a class="d0" href="../reference/error-codes.html">Error codes</a>
+<a class="d0" href="../reference/test-vectors.html">Test vectors</a>
+<a class="d0" href="../reference/glossary.html">Glossary</a>
+<div class="dg">More</div>
+<a class="d0" href="../security.html">Security and risks</a>
+<a class="d0" href="../faq.html">FAQ</a>
+<a class="d0" href="../changelog.html">Changelog</a>
+</aside>
+<main class="dm">
+<article class="prose">
+<h1 id="psbt-formats">PSBT formats</h1>
+<p>Trades are atomic Bitcoin transactions assembled from partially signed parts. No escrow, no custodian. The formats below are those used by the reference tools on the test network; a public order book is <code>not yet available</code>.</p>
+<h2 id="listing-seller">Listing (seller)</h2>
+<p>A listing is a PSBT with <strong>one input and one output</strong>, signed by the seller with <code>SIGHASH_SINGLE | ANYONECANPAY</code> (<code>0x83</code>).</p>
+<pre><code>input  0   the unit-carrying output being sold         seller signs with 0x83
+output 0   price in sat → seller's own script          (price ≥ 330 sat)
+</code></pre>
+<p><code>0x83</code> commits to input 0 and output 0 only. Anyone can add inputs and outputs around them, as long as the seller's input and the payment output keep the <strong>same index</strong>.</p>
+<p>Seller steps:</p>
+<ol>
+<li>Build the PSBT (the reference tool's <code>POST /api/psbt/list</code> returns it).</li>
+<li>Sign in a wallet that supports non-default sighash types; confirm the type is <code>SINGLE|ANYONECANPAY</code>.</li>
+<li>Publish the signed PSBT. The listing stays valid until the seller spends that output.</li>
+</ol>
+<p>Cancel: spend the listed output to yourself (an ordinary transfer). The old signature becomes useless.</p>
+<h2 id="purchase-buyer">Purchase (buyer)</h2>
+<p>The buyer adds two padding inputs in front, so each seller input lands at index ≥ 2 next to its payment output, and the units land in one output for the buyer.</p>
+<pre><code>inputs                                     outputs
+0  buyer pad 1 (plain)                     0  pad 1 + pad 2 → buyer         (returns the padding)
+1  buyer pad 2 (plain)                     1  Σ seller values → buyer       ← all purchased units
+2  seller 1's output (signed 0x83)         2  price 1 → seller 1
+…  seller i's output  (signed 0x83)        …  price i → seller i            (index matches its input)
+n  buyer funding (plain)                   n  buyer change (if ≥ 330 sat)
+</code></pre>
+<p>Why it works (first-in first-out):</p>
+<ul>
+<li>Pads fill the line <code>[0, pad1 + pad2)</code>, exactly output 0. They must be unmarked.</li>
+<li>Seller outputs follow and fill exactly output 1, whose value equals their sum. All marked satoshis end in output 1.</li>
+<li>Payments and change are paid from the funding inputs, which come last.</li>
+</ul>
+<p>Buyer requirements: at least three plain outputs (two pads and one payment). Fee estimate used by the reference tool: <code>r × (11 + 68·inputs + 31·outputs + 10)</code> vB.</p>
+<h2 id="signing-variants">Signing variants</h2>
+<p>Wallets differ on the PSBT field <code>PSBT_IN_SIGHASH_TYPE</code> for the seller's input:</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Seller input carries the <code>0x83</code> sighash field</th>
+<th>Needed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>yes</td>
+<td>wallets that verify existing partial signatures against the field</td>
+</tr>
+<tr>
+<td>B</td>
+<td>no (the signature's last byte is already <code>0x83</code>)</td>
+<td>wallets that would otherwise apply the field to their own inputs or reject the mismatch</td>
+</tr>
+</tbody>
+</table>
+<p>The buyer signs only its own inputs, with <code>SIGHASH_ALL</code>. Both variants produce the same final transaction.</p>
+<h2 id="checks-a-buyer-must-make">Checks a buyer must make</h2>
+<ol>
+<li>The seller's input currently carries the advertised units (<code>/api/utxo/&lt;outpoint&gt;</code>), with enough confirmations.</li>
+<li>The seller's signature type is <code>0x83</code>.</li>
+<li>Output 1 value equals the sum of seller input values.</li>
+<li>Pads and funding inputs are unmarked.</li>
+</ol>
+<h2 id="outputs-that-also-hold-companion-runes">Outputs that also hold companion runes</h2>
+<p>A listed output that also carries companion runes transfers them to the buyer too. Sellers should split first; buyers should check <code>/api/utxo/&lt;outpoint&gt;</code> and a Runes explorer for both assets.</p>
+<h2 id="risks">Risks</h2>
+<ul>
+<li><strong>Stale listings</strong>: if the seller moves the output, the purchase fails at broadcast; nothing is lost but time.</li>
+<li><strong>Races</strong>: two buyers may complete the same listing; one transaction confirms, the other becomes invalid.</li>
+<li><strong>Fee</strong>: the buyer pays all fees.</li>
+</ul>
+</article>
+<nav class="pn"><a class="prev" href="../wallet/transfers.html"><span>Previous</span>Transfers and splits</a><a class="next" href="../reference/constants.html"><span>Next</span>Constants and difficulty (pending freeze)</a></nav>
+<footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
+</main>
+</div>
+
+<script>
+(function(){var d=document.getElementById("ds"),a=d.querySelector("[aria-current]");if(a)d.scrollTop=a.offsetTop-d.clientHeight/3})();
+document.getElementById("menu").onclick=function(){var o=document.body.classList.toggle("nav-open");this.setAttribute("aria-expanded",o)};
+document.getElementById("theme-btn").onclick=function(){var r=document.documentElement,d=r.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"),n=d==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+</script>
+</body>
+</html>
