@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html" aria-current="page">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -83,8 +83,8 @@
 <tbody>
 <tr>
 <td>Condition</td>
-<td>Bitcoin Script accepts the spend at level <code>β ≥ β_min(D)</code></td>
-<td><code>score(β, txid) ≥ D</code></td>
+<td>Bitcoin Script accepts the spend of a PQSB lock at level <code>β ≥ 80</code></td>
+<td>in wave <code>n</code>, the <code>txid</code> starts with at least <code>n − 1</code> hex zeros</td>
 </tr>
 <tr>
 <td>Enforced by</td>
@@ -94,38 +94,37 @@
 <tr>
 <td>If it fails</td>
 <td>transaction invalid, never confirms, no fee paid</td>
-<td>transaction confirms, fee is paid, <strong>nothing is minted</strong></td>
+<td>transaction confirms, fee is paid, <strong>nothing is minted</strong> (<code>E07</code>)</td>
 </tr>
 <tr>
 <td>Expected trials</td>
-<td><code>2^31.79</code> (β = 80), <code>2^39.79</code> (β = 88)</td>
-<td>multiplies layer 1 by <code>D / 256^{(β−80)/8}</code></td>
+<td><code>2^31.79</code> at 80 bits, the same in every wave</td>
+<td>multiplies layer 1 by <code>16^{n−1}</code></td>
 </tr>
 <tr>
 <td>Precedent</td>
-<td>Binohash, QSB, PQB, PQSB</td>
-<td>Atomicals "bitwork" (transaction-ID prefix)</td>
+<td>Lamport one-time signatures (1979) → Binohash (Linus) → QSB → PQB (Fireblocks, 2026) → PQSB (Espresso Systems, 2026)</td>
+<td>Pricing via processing (Dwork &amp; Naor, 1992) → Hashcash (Back, 1997/2002) → Bitcoin block proof-of-work (Nakamoto, 2008, §4) → Atomicals "bitwork" (transaction-ID prefix, 2023)</td>
 </tr>
 </tbody>
 </table>
-<p>Only layer 1 is "proof of work verified by Bitcoin". Layer 2 is a convention among indexers, like Atomicals bitwork.</p>
+<p>Only layer 1 is "proof of work verified by Bitcoin". Layer 2 is a convention among indexers. It is the Hashcash rule that Bitcoin applies to block headers, applied here to a transaction ID, as Atomicals bitwork did. Full citations: <a href="../introduction/design-lineage.html">Where each idea comes from</a>. These are precedents only; none of their authors is involved with PQGrind.</p>
 <h2 id="how-they-combine">How they combine</h2>
 <pre><code>loop:
     nonce ← next(nonce)
     build tx with nonce (fixed outputs, fixed fee)
     if lock_solution(tx) exists:                 # layer 1, probability θ
-        if score(β, txid(tx)) ≥ D:               # layer 2
+        if leading_hex_zeros(txid(tx)) ≥ zeros:  # layer 2, probability 16^−zeros
             sign, broadcast
             stop
 </code></pre>
-<p>Layer 2 filters layer-1 solutions. Because <code>txid</code> is a uniform 256-bit value, the chance a layer-1 solution passes layer 2 is <code>256^k / D</code> (capped at 1), where <code>k = (β − 80)/8</code>.</p>
-<h2 id="why-a-higher-level-counts-more">Why a higher level counts more</h2>
-<p>A spend at the 88-bit level needs <code>2^8</code> more layer-1 trials than one at 80 bits. The score multiplies by <code>256^k</code> to credit that work, so:</p>
+<p>Layer 2 filters layer-1 solutions. The <code>txid</code> is a uniform 256-bit value, so a layer-1 solution passes layer 2 with probability <code>16^{−zeros}</code>: each hex zero is 4 bits and multiplies the expected work by 16. <code>zeros</code> is read once per block (<a href="../reference/constants.html">Constants and difficulty</a>); it is <code>n − 1</code> in wave <code>n</code>.</p>
+<h2 id="expected-trials-by-wave">Expected trials by wave</h2>
 <table>
 <thead>
 <tr>
-<th>Difficulty <code>D</code></th>
-<th>Minimum level</th>
+<th>Wave <code>n</code></th>
+<th>Zeros required</th>
 <th>Layer-2 factor</th>
 <th>Total expected trials (model)</th>
 </tr>
@@ -133,33 +132,51 @@
 <tbody>
 <tr>
 <td>1</td>
-<td>80</td>
+<td>0</td>
 <td>1</td>
-<td>2^31.79</td>
+<td>2^31.79 ≈ 3.7 billion</td>
 </tr>
 <tr>
-<td>32</td>
-<td>80</td>
-<td>32</td>
-<td>2^36.79</td>
+<td>2</td>
+<td>1</td>
+<td>16</td>
+<td>2^35.79</td>
 </tr>
 <tr>
+<td>3</td>
+<td>2</td>
 <td>256</td>
-<td>88</td>
-<td>1</td>
 <td>2^39.79</td>
 </tr>
 <tr>
-<td>1,024</td>
-<td>88</td>
 <td>4</td>
-<td>2^41.79</td>
+<td>3</td>
+<td>4,096</td>
+<td>2^43.79</td>
+</tr>
+<tr>
+<td>5</td>
+<td>4</td>
+<td>65,536</td>
+<td>2^47.79</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td><code>n − 1</code></td>
+<td><code>16^{n−1}</code></td>
+<td><code>2^{31.79 + 4(n−1)}</code></td>
 </tr>
 </tbody>
 </table>
-<p>The values of <code>D</code> above are arithmetic examples, not the schedule. Formulas: <a href="../protocol/score.html">Score</a>. Which <code>D</code> applies when: <a href="../reference/constants.html">Constants and difficulty</a>.</p>
+<p>How many units each wave pays and where each wave ends: <a href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>.</p>
+<h2 id="lock-level">Lock level</h2>
+<p>The minimum level is 80 bits in every wave. A lock at 88 bits is accepted but needs <code>2^8</code> more layer-1 trials and earns no extra units, so the only reason to use it is a mint that needs more protection in flight (<a href="../security.html">Security</a>).</p>
+<div class="alert info">
+<p><strong>Note</strong></p>
+<p><strong>Earlier drafts.</strong> Drafts before C combined the layers in one score, <code>score(β, txid) ≥ D</code>: a higher lock level counted for more, and the difficulty <code>D</code> changed by block. Draft C replaced this with a plain count of leading zeros and a fixed level of 80. The score rule is kept in <a href="../protocol/score.html">Score</a> for reference.</p>
+</div>
 </article>
-<nav class="pn"><a class="prev" href="../concepts/the-lock.html"><span>Previous</span>The lock</a><a class="next" href="../concepts/units.html"><span>Next</span>Units ride on satoshis</a></nav>
+<nav class="pn"><a class="prev" href="../concepts/the-lock.html"><span>Previous</span>The lock</a><a class="next" href="../introduction/issuance-at-a-glance.html"><span>Next</span>Issuance at a glance</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
 </main>
 </div>

@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html" aria-current="page">Companion rune (dual mining)</a>
@@ -85,6 +85,11 @@
         tag 127 = PQSB claim                     → read by this indexer
         tag 20  = Mint &lt;companion rune id&gt;       → read by Runes indexers
 </code></pre>
+<div class="watch-box">
+<p class="eyebrow">Watch the runestone being read</p>
+<div class="demo" id="companion" aria-label="How two indexers read one runestone"></div>
+<p class="demo-note"><b>Illustration.</b> The bytes are the Format B example on <a href="../protocol/claim-output.html#format-b-runestone-proposed">Claim output</a>; the rune id <code>980000:1234</code> is made up. The claim value is decoded in your browser from its bytes. Format B and the companion rune are pending freeze.</p>
+</div>
 <h2 id="what-it-is-not">What it is not</h2>
 <table>
 <thead>
@@ -135,7 +140,7 @@
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>
 </main>
 </div>
-
+<script src="../assets/companion.js" defer></script>
 <script>
 (function(){var d=document.getElementById("ds"),a=d.querySelector("[aria-current]");if(a)d.scrollTop=a.offsetTop-d.clientHeight/3})();
 document.getElementById("menu").onclick=function(){var o=document.body.classList.toggle("nav-open");this.setAttribute("aria-expanded",o)};

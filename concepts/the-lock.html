@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html" aria-current="page">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -146,18 +146,17 @@
 </tr>
 <tr>
 <td>Size</td>
-<td>≈ 1,060 vB per spend [P4 §8.2]; with the claim and a change output ≈ 1,110–1,115 vB (regtest).</td>
+<td>≈ 1,060 vB per spend [P4 §8.2]; a mint with the claim and no change is 1,080 vB (regtest).</td>
 </tr>
 <tr>
 <td>Security</td>
-<td>≈ 150 bits at rest; <code>β</code> bits while in flight; ≈ <code>2^{β/2}</code> under Grover [P4 §8.3].</td>
+<td>≈ 150 bits at rest; <code>β</code> bits while in flight; ≈ <code>2^{β/2}</code> under Grover [P4 §8.3]. What this rests on and what it does not promise: <a href="../index.html#why-the-lock-resists-quantum-attackers">Introduction</a>.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="status-of-tools">Status of tools</h2>
 <ul>
-<li>Creating a lock (making 79 openings and their script): <code>not yet available</code> in public form.</li>
-<li>Searching for a nonce: <code>not yet available</code> in public form.</li>
+<li>The <a href="../client/index.html">official client</a> creates locks and searches on regtest; a public release is <code>not yet available</code>.</li>
 </ul>
 </article>
 <nav class="pn"><a class="prev" href="../introduction/roadmap.html"><span>Previous</span>Roadmap</a><a class="next" href="../concepts/two-layers-of-work.html"><span>Next</span>Two layers of work</a></nav>
