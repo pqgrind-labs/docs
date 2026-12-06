@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -86,7 +86,7 @@
 <tr>
 <td><code>outpoint</code></td>
 <td><code>txid:vout</code></td>
-<td><code>03b4ed47…834f:0</code></td>
+<td><code>774046f9…b22b:0</code></td>
 <td>key</td>
 </tr>
 <tr>
@@ -116,7 +116,7 @@
 <tr>
 <td><code>height</code></td>
 <td>integer</td>
-<td><code>255</code></td>
+<td><code>203</code></td>
 <td>block of the creating transaction</td>
 </tr>
 </tbody>
@@ -133,17 +133,17 @@
 <tbody>
 <tr>
 <td><code>n</code></td>
-<td><code>33</code></td>
+<td><code>1</code></td>
 <td>1-based mint number</td>
 </tr>
 <tr>
 <td><code>txid</code></td>
-<td><code>03b4ed47…834f</code></td>
+<td><code>774046f9…b22b</code></td>
 <td></td>
 </tr>
 <tr>
 <td><code>height</code></td>
-<td><code>255</code></td>
+<td><code>203</code></td>
 <td></td>
 </tr>
 <tr>
@@ -162,14 +162,9 @@
 <td>schedule step in force (Drafts A and C)</td>
 </tr>
 <tr>
-<td><code>difficulty</code></td>
-<td><code>1</code></td>
-<td><code>D</code> of the block</td>
-</tr>
-<tr>
-<td><code>score</code></td>
-<td><code>69.06</code></td>
-<td><code>score_fp / ONE</code>, display only</td>
+<td><code>zeros</code></td>
+<td><code>0</code></td>
+<td>leading hex zeros required in the block (Draft C)</td>
 </tr>
 </tbody>
 </table>
@@ -188,7 +183,7 @@
 </tr>
 <tr>
 <td><code>code</code></td>
-<td><code>E02</code>…<code>E09</code> (<a href="../reference/error-codes.html">Error codes</a>) — <code>not yet available</code>; the reference build stores free text</td>
+<td><code>E02</code>…<code>E09</code> (<a href="../reference/error-codes.html">Error codes</a>) — the regtest client stores these codes</td>
 </tr>
 <tr>
 <td><code>why</code></td>
