@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -82,62 +82,132 @@
 </thead>
 <tbody>
 <tr>
-<td>Lock spend, 80- or 88-bit, one output, no claim</td>
-<td>1,060 vB (weight 4,238)</td>
-<td>Espresso mainnet spend <code>fa160ab0…57b4</code>; [P4 §8.2]</td>
+<td>Mint: lock spend with claim, no change</td>
+<td>1,080 vB (weight 4,319–4,320)</td>
+<td>PQGrind Labs regtest mints, 80-bit, Format B</td>
 </tr>
 <tr>
-<td>Lock spend with claim and change</td>
-<td>≈ 1,110–1,115 vB</td>
-<td>test-network mints (e.g. <code>03b4ed47…834f</code>: 1,114 vB)</td>
-</tr>
-<tr>
-<td>Funding transaction (one P2WSH output)</td>
-<td>≈ 150–200 vB</td>
-<td>test network</td>
+<td>Funding transaction (one input, one P2WSH output, change)</td>
+<td>153 vB</td>
+<td>same</td>
 </tr>
 <tr>
 <td>Funding + mint</td>
-<td>≈ 1,247–1,300 vB</td>
-<td>test network</td>
+<td>1,233 vB</td>
+<td>same</td>
 </tr>
 </tbody>
 </table>
-<p>The paper gives an upper bound of 1,103 vB for its own layout and a cost of 2,537 sat at 2.3 sat/vB [P4 §8.2].</p>
+<p>Every mint the lab recorded was 1,080 vB, valid or rejected. The paper gives an upper bound of 1,103 vB for its own layout and a cost of 2,537 sat at 2.3 sat/vB [P4 §8.2].</p>
 <h2 id="fee">Fee</h2>
-<pre><code>fee ≈ r · (vB_fund + vB_mint)          r in sat/vB
+<pre><code>fee ≈ r · (vB_fund + vB_mint) = r · 1,233          r in sat/vB
 </code></pre>
 <table>
 <thead>
 <tr>
 <th><code>r</code> (sat/vB)</th>
-<th>Fee for funding + mint (≈ 1,300 vB)</th>
+<th>Mint alone (1,080 vB)</th>
+<th>Funding + mint (1,233 vB)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>1</td>
-<td>≈ 1,300 sat</td>
+<td>≈ 1,080 sat</td>
+<td>≈ 1,233 sat</td>
 </tr>
 <tr>
 <td>2</td>
-<td>≈ 2,600 sat</td>
+<td>≈ 2,168 sat (measured)</td>
+<td>≈ 2,474 sat</td>
 </tr>
 <tr>
 <td>5</td>
-<td>≈ 6,500 sat</td>
+<td>≈ 5,400 sat</td>
+<td>≈ 6,165 sat</td>
 </tr>
 <tr>
 <td>20</td>
-<td>≈ 26,000 sat</td>
+<td>≈ 21,600 sat</td>
+<td>≈ 24,660 sat</td>
 </tr>
 </tbody>
 </table>
-<p>The fee is fixed <strong>before</strong> the search (<a href="../minting/before-you-start.html">Before you start</a>). If the market fee rate rises during the search, the transaction may wait; it cannot be bumped without searching again. Child-pays-for-parent from output 0 or the change output is possible but spends that output — only do it from the change output.</p>
+<p>Fund the lock with exactly <code>R</code> plus the mint's fee; the mint then needs no change output.</p>
+<p>The fee is fixed <strong>before</strong> the search (<a href="../minting/before-you-start.html">Before you start</a>). If the market fee rate rises during the search, the transaction may wait. It cannot be bumped without searching again. Child-pays-for-parent works: spend output 0 to your own address, with the unit input first and a plain fee input after it.</p>
 <h2 id="search-cost">Search cost</h2>
-<p>Expected trials per mint are on <a href="../concepts/two-layers-of-work.html">Two layers of work</a>. Converting trials to time or money depends on hardware and is not given here, except the paper's own model figures on <a href="../concepts/the-lock.html">The lock</a>.</p>
+<p>Expected trials per mint are on <a href="../concepts/two-layers-of-work.html">Two layers of work</a>. Converting trials to time depends on hardware; the paper's own timings are on <a href="../concepts/the-lock.html">The lock</a>.</p>
+<h2 id="what-the-rehearsal-showed">What the rehearsal showed</h2>
+<p>PQGrind Labs ran a multi-miner rehearsal on regtest with 10 or 20 miners and 10-second blocks. It used 64-bit locks: the search is easier, but size and fees are the same. Wave sizes were divided by 105, so wave 1 had 30 mints. Some runs capped blocks at about 10,000 vB to model full blocks.</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Miners</th>
+<th>Blocks</th>
+<th>Fee rates (sat/vB)</th>
+<th>Average fee per valid mint</th>
+<th>Rejected <code>E07</code></th>
+<th>Fees paid by rejected mints</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base</td>
+<td>10</td>
+<td>open</td>
+<td>1 – 8</td>
+<td>4,271 sat</td>
+<td>3</td>
+<td>9,756 sat</td>
+</tr>
+<tr>
+<td>Full blocks</td>
+<td>10</td>
+<td>capped</td>
+<td>1 – 8</td>
+<td>5,821 sat</td>
+<td>94</td>
+<td>314,360 sat</td>
+</tr>
+<tr>
+<td>Full blocks, 20 miners</td>
+<td>20</td>
+<td>capped</td>
+<td>1 – 8</td>
+<td>7,825 sat</td>
+<td>128</td>
+<td>924,652 sat</td>
+</tr>
+<tr>
+<td>Full blocks, fees ×5</td>
+<td>10</td>
+<td>capped</td>
+<td>5 – 40</td>
+<td>31,399 sat</td>
+<td>110</td>
+<td>2,178,840 sat</td>
+</tr>
+<tr>
+<td>Full blocks, miners count the mempool</td>
+<td>10</td>
+<td>capped</td>
+<td>2</td>
+<td>2,168 sat</td>
+<td>60</td>
+<td>130,080 sat</td>
+</tr>
+</tbody>
+</table>
+<p>What it means for a minter:</p>
+<ul>
+<li><strong><code>E07</code> is the rejection that happens in normal use.</strong> When blocks are full, mints built for one wave confirm after the next wave has begun; they pay their fee and mint nothing. Other codes came only from hand-made transactions.</li>
+<li><strong>Paying more does not avoid it.</strong> Raising everyone's fee rate five times raised the fees lost on rejected mints about seven times, and the shares stayed about the same.</li>
+<li><strong>Count the mempool before choosing your target.</strong> Miners that counted pending claims and aimed at the next wave early lost 2 mints to <code>E07</code>; the others lost 54.</li>
+<li><strong>Hold several coins.</strong> A wallet with one coin hit the node's limit on chains of unconfirmed transactions at its 13th pending mint.</li>
+</ul>
 <h2 id="block-space">Block space</h2>
-<p>All mints together occupy about <code>M_max × 1,300 vB</code> of block space; the value of <code>M_max</code> is on <a href="../reference/constants.html">Constants</a>.</p>
+<p>All mints together occupy about <code>M_max × 1,233 vB</code> of block space; the value of <code>M_max</code> is on <a href="../reference/constants.html">Constants</a>.</p>
 </article>
 <nav class="pn"><a class="prev" href="../minting/step-by-step.html"><span>Previous</span>Mint step by step</a><a class="next" href="../minting/troubleshooting.html"><span>Next</span>Troubleshooting</a></nav>
 <footer class="df">Built with Espresso’s PQSB method. Not affiliated. Started by anonymous developers, run with anonymous contributors. Nothing here is financial advice.</footer>

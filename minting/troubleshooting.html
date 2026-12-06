@@ -23,11 +23,11 @@
 <a class="d0" href="../index.html">Introduction</a>
 <a class="d0" href="../introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="../introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="../concepts/the-lock.html">The lock</a>
 <a class="d0" href="../concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="../introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="../concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="../concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="../concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -105,6 +105,11 @@
 <td><code>tx-size</code> or <code>bad-witness-nonstandard</code></td>
 <td>not expected for this script; report it</td>
 <td>—</td>
+</tr>
+<tr>
+<td><code>too-long-mempool-chain</code></td>
+<td>too many unconfirmed mints chained from one coin (the rehearsal hit it at the 13th)</td>
+<td>fund locks from several coins, or wait for a confirmation</td>
 </tr>
 </tbody>
 </table>
