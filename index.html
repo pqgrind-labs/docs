@@ -23,11 +23,11 @@
 <a class="d0" href="index.html" aria-current="page">Introduction</a>
 <a class="d0" href="introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="concepts/the-lock.html">The lock</a>
 <a class="d0" href="concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -82,6 +82,39 @@
           ───────────────────────────────────────        ──────────────────────────────────
  search → script accepts the spend at level β     →     txid starts with enough zeros  →  R units on vout[0]
 </code></pre>
+<h2 id="why-the-lock-resists-quantum-attackers">Why the lock resists quantum attackers</h2>
+<p><strong>Today's coins.</strong> An ordinary Bitcoin output is protected by an ECDSA signature. Shor's algorithm, run on a large enough quantum computer, would compute the private key from the public key and let anyone sign [P4 §1, §8.3].</p>
+<p><strong>The lock uses hashes instead.</strong> A PQSB lock commits to 79 hashes of secrets that the owner made in advance, like a Lamport or HORS one-time signature. Opening a commitment means revealing a secret that hashes to it. Such signatures rest only on hash functions being one-way, which is believed to hold against quantum computers [P4 §2.1].</p>
+<p><strong>The grinding is how Script sees the transaction.</strong> Bitcoin Script cannot hash the transaction it is spending, so it cannot check the openings against the transaction directly. It can run <code>CHECKSIG</code>, which computes the transaction's signature digest internally. The lock makes acceptance depend on a rare relation between that digest and the opened secrets. The spender therefore has to search: vary the transaction, recompute the digest, test again. That search is the grinding, and Bitcoin nodes check its result. ECDSA here only supplies the algebra; the security argument does not assume that ECDSA is hard to forge [P4 §2.2, §5.2]. No soft fork is needed: the script uses existing opcodes and fits standard P2WSH relay [P4 §1].</p>
+<p><strong>What it rests on</strong> [P4 §8.3]:</p>
+<table>
+<thead>
+<tr>
+<th>When</th>
+<th>Classical attacker</th>
+<th>Quantum attacker (Grover)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At rest, before the owner spends</td>
+<td>about 150 bits: find a preimage of a 160-bit hash</td>
+<td>about <code>2^75</code> evaluations</td>
+</tr>
+<tr>
+<td>In flight, from broadcast to the first confirmation (≈ 10 min)</td>
+<td>the lock level <code>β</code></td>
+<td>about <code>2^{β/2}</code>: <code>2^40</code> at 80 bits</td>
+</tr>
+</tbody>
+</table>
+<p>Grover's evaluations must run one after another on one coherent machine, each a reversible circuit of several SHA-256 computations, and splitting the work over <code>S</code> machines saves only a factor <code>√S</code>. For a spend in flight they must also finish before the spend confirms. Every spend also carries an ordinary owner signature, so it holds if either the hash-based part or ECDSA holds [P4 §8.3].</p>
+<p><strong>What it does not promise.</strong></p>
+<ul>
+<li><strong>80 bits is a low in-flight level, chosen so that minting is cheap.</strong> The paper prices a forgery as the mining it would replace. Under that conservative assumption an 88-bit forgery costs about 1,060 blocks of the whole network's work [P4 §8.3]. At 80 bits the cost is 256 times less, about 4 blocks. An attacker with mining-scale power over forgery trials could therefore take a mint in flight, which pays only if the mint is worth more than about four blocks' rewards. No one is known to have such hardware for these trials, but the protocol does not rely on that.</li>
+<li><strong>After a mint, units sit on ordinary outputs</strong>, with whatever scripts their holders choose. The lock protects the mint, not later holdings.</li>
+<li><strong>The construction is new.</strong> It has not been reviewed independently [P4 §6.4]. The paper itself has not formally established when a security level is sufficient for Bitcoin [P4 §1].</li>
+</ul>
 <h2 id="contents-of-this-manual">Contents of this manual</h2>
 <table>
 <thead>
@@ -148,7 +181,12 @@
 <h2 id="sources">Sources</h2>
 <ul>
 <li>Construction: Espresso Systems, <em>Practical Quantum Safe Bitcoin</em> (December 2026), <a href="https://github.com/EspressoSystems/PQSB">https://github.com/EspressoSystems/PQSB</a>. Section numbers in this manual (<code>§5.2.4</code>, <code>Table 1</code>, …) refer to that paper.</li>
+<li>Precedent for indexer-defined assets on Bitcoin: Ordinals and its reference indexer <code>ord</code>, <a href="https://docs.ordinals.com/">https://docs.ordinals.com/</a>, <a href="https://github.com/ordinals/ord">https://github.com/ordinals/ord</a>. Units ride on satoshis first-in first-out, following the satoshi ordering that Ordinals defines.</li>
+<li>Precedent for leading zeros as proof of work: Dwork and Naor, "Pricing via Processing or Combatting Junk Mail", CRYPTO '92; Adam Back, Hashcash (1997; "Hashcash – A Denial of Service Counter-Measure", 2002, <a href="http://www.hashcash.org/papers/hashcash.pdf">http://www.hashcash.org/papers/hashcash.pdf</a>); Satoshi Nakamoto, <em>Bitcoin: A Peer-to-Peer Electronic Cash System</em> (2008), §4, <a href="https://bitcoin.org/bitcoin.pdf">https://bitcoin.org/bitcoin.pdf</a>.</li>
 <li>Precedent for indexer-checked transaction-ID work: Atomicals "bitwork", <a href="https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html">https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html</a>.</li>
+<li>Precedents for the lock: Binohash, QSB and PQB; full citations in <a href="introduction/design-lineage.html#references">Where each idea comes from</a>.</li>
+<li>All of these are cited as precedent only. None of their authors is involved with, has reviewed or endorses PQGrind.</li>
+<li>Claim encoding: Runes runestones, as specified in the Ordinals handbook, <a href="https://docs.ordinals.com/runes/specification.html">https://docs.ordinals.com/runes/specification.html</a>. The PQSB claim uses tag <code>127</code>, which Runes indexers ignore.</li>
 <li>Protocol description: the v2 whitepaper accompanying this manual.</li>
 </ul>
 </article>

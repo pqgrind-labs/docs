@@ -23,11 +23,11 @@
 <a class="d0" href="index.html">Introduction</a>
 <a class="d0" href="introduction/status-and-scope.html">Status and scope</a>
 <a class="d0" href="introduction/design-lineage.html">Where each idea comes from</a>
-<a class="d0" href="introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="introduction/roadmap.html">Roadmap</a>
 <div class="dg">Concepts</div>
 <a class="d0" href="concepts/the-lock.html">The lock</a>
 <a class="d0" href="concepts/two-layers-of-work.html">Two layers of work</a>
+<a class="d0" href="introduction/issuance-at-a-glance.html">Issuance at a glance</a>
 <a class="d0" href="concepts/units.html">Units ride on satoshis</a>
 <a class="d0" href="concepts/difficulty.html">Difficulty</a>
 <a class="d0" href="concepts/companion-rune.html">Companion rune (dual mining)</a>
@@ -84,7 +84,7 @@
 <tr>
 <td>Front-running (copying a mint from the mempool)</td>
 <td>Units go to output 0 of the same transaction, covered by every <code>SIGHASH_ALL</code> signature. Redirecting them needs a different valid spend of the same lock before confirmation: an in-flight forgery with a <code>β</code>-bit target [P4 §8.3], plus layer 2.</td>
-<td>Use 88-bit locks when the stakes justify it.</td>
+<td>At 80 bits a forgery costs about 4 blocks of the whole network's work under the paper's mining-equivalence estimate (88 bits: about 1,060 blocks) [P4 §8.3]; see <a href="index.html#why-the-lock-resists-quantum-attackers">Introduction</a>. 88-bit locks are accepted but earn no extra units.</td>
 </tr>
 <tr>
 <td>Fee bumping</td>
