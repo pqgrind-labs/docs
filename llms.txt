@@ -1,0 +1,81 @@
+# PQGrind manual
+
+> PQGrind is an independent, experimental protocol on Bitcoin in which a token mint is an ordinary Bitcoin transaction that proves work twice. The transaction spends an output locked with PQSB, the hash-based spending method from Espresso Systems' paper "Practical Quantum Safe Bitcoin", which Bitcoin nodes accept only after the spender has ground through a search and which needs no change to Bitcoin; its transaction ID must also fall below a target, a second layer of work that PQGrind adds, together with its minting rules, and that indexers rather than Bitcoin consensus check. PQGrind is not an Espresso Systems project and is not affiliated with, reviewed by or endorsed by Espresso Systems or any other institution.
+
+Status: minting has not started. The rules and every issuance number are a draft, pending freeze; no start height is set and no tool has been released.
+
+This is the manual of the PQGrind experiment: concepts, the normative protocol specification, the indexer, the minting guide and reference tables. The website is https://pqgrind.com (summary for machines: https://pqgrind.com/llms.txt). Every issuance number is on the Constants page only and is pending freeze.
+
+Base URL: https://docs.pqgrind.com
+
+## Start here
+
+- [Introduction](https://docs.pqgrind.com/): A token whose mints are Bitcoin transactions that completed a search the Bitcoin network itself enforces.
+- [Status and scope](https://docs.pqgrind.com/introduction/status-and-scope.html): Before H_start the rule text, the constants page and the test vectors will be published together with their SHA-256 hashes. After that:
+- [Where each idea comes from](https://docs.pqgrind.com/introduction/design-lineage.html): Nothing here is invented from scratch. Each part of the protocol takes an idea that worked on Bitcoin before and combines it with the others.
+- [Roadmap](https://docs.pqgrind.com/introduction/roadmap.html): PQGrind Labs rehearsed waves 1 and 2 on regtest with 10 to 20 miners, using 64-bit locks and wave sizes divided by 105 (wave 1 = 30 mints). Details are on…
+
+## Concepts
+
+- [The lock](https://docs.pqgrind.com/concepts/the-lock.html): The lock is the PQSB-segwit construction with pins from Espresso Systems' paper [P4 §6]. This experiment uses it unchanged.
+- [Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html): A mint passes two independent conditions. They are searched with the same nonce but enforced by different parties.
+- [Issuance at a glance](https://docs.pqgrind.com/introduction/issuance-at-a-glance.html): Pending freeze. The exact numbers and rules are on Constants and difficulty; this page only explains them.
+- [Units ride on satoshis](https://docs.pqgrind.com/concepts/units.html): A valid mint marks the first R satoshis of input 0. One marked satoshi is one unit. There are no balances stored by address and no transfer messages: the…
+- [Difficulty](https://docs.pqgrind.com/concepts/difficulty.html): The difficulty for a block is computed once, before the first transaction of the block, from the number of valid mints in earlier blocks. Every candidate…
+- [Companion rune (dual mining)](https://docs.pqgrind.com/concepts/companion-rune.html): Proposed, pending freeze. Requires claim Format B. The rune has not been etched; its name and terms are on Constants.
+
+## Protocol Specification
+
+- [Overview and conformance](https://docs.pqgrind.com/protocol/): This section is normative. An indexer conforms if, for every block from H_start onward, it produces the same set of valid mints, the same unit ledger, and…
+- [Claim output](https://docs.pqgrind.com/protocol/claim-output.html): Two formats are described. Format B (runestone) is the proposed format: a Runes-valid runestone that also carries the PQSB claim, so that Runes indexers…
+- [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html): A confirmed, non-coinbase transaction tx in a block at height h is a candidate iff
+- [Score](https://docs.pqgrind.com/protocol/score.html): The current proposal (Draft C) does not use a score: it asks for leading hex zeros in the txid (Difficulty, Valid mint condition 7). This page describes…
+- [State transition](https://docs.pqgrind.com/protocol/state-transition.html): Derived: circulating = mints · R − burned (see the open issue below).
+- [Reorganizations](https://docs.pqgrind.com/protocol/reorganizations.html): State is a function of the best chain. When the best chain changes, an indexer MUST produce the state it would have produced had it only ever seen the new…
+
+## Indexer
+
+- [Data model](https://docs.pqgrind.com/indexer/data-model.html): The reference indexer keeps everything in memory and rebuilds it from the node on start. The records below are what any conforming indexer needs; field…
+- [Scanning blocks](https://docs.pqgrind.com/indexer/scan.html): Values arrive as BTC decimals; convert with round(value · 10^8) to integer satoshis.
+- [Judgment pseudocode](https://docs.pqgrind.com/indexer/judgment.html): Complete and self-contained; implements Valid mint with issuance Draft C and claim Format B, both pending freeze. Constants are symbols from Constants and…
+- [State digest](https://docs.pqgrind.com/indexer/state-digest.html): not yet available. This page is the proposed format; it is pending freeze and no indexer computes it yet.
+- [Replay and compare](https://docs.pqgrind.com/indexer/replay-and-compare.html): The reference indexer holds no persistent state. Restarting it replays every block from height 0 (recording hashes) and applies blocks from H_start. Replay…
+- [HTTP API](https://docs.pqgrind.com/indexer/api.html): The reference indexer runs only on a private test network. A public endpoint is not yet available. Examples below are from that network; issuance fields…
+
+## Official Client
+
+- [Official client](https://docs.pqgrind.com/client/): The client, pqgrind, runs on regtest today. A public release is not yet available. Everything below is real output from PQGrind Labs' regtest record…
+
+## Minting Guide
+
+- [Before you start](https://docs.pqgrind.com/minting/before-you-start.html): The public reference miner — the tool that creates a lock and searches for a nonce — is not yet available. This guide describes every step so that the…
+- [Mint step by step](https://docs.pqgrind.com/minting/step-by-step.html): This page builds a mint by hand with Bitcoin Core's bitcoin-cli. The official client does steps 2–7 in one command (pqgrind mine). Add -regtest or -signet…
+- [Fees and costs](https://docs.pqgrind.com/minting/fees.html): Every mint the lab recorded was 1,080 vB, valid or rejected. The paper gives an upper bound of 1,103 vB for its own layout and a cost of 2,537 sat at 2.3…
+- [Troubleshooting](https://docs.pqgrind.com/minting/troubleshooting.html): A rejected mint still confirmed and paid its fee. The lock is spent; do not reuse it.
+
+## Wallet & Transfers
+
+- [Holding units](https://docs.pqgrind.com/wallet/holding-units.html): Units are satoshis. A wallet that does not know which satoshis are marked will treat them as ordinary coins: it may spend them as fee, merge them into…
+- [Transfers and splits](https://docs.pqgrind.com/wallet/transfers.html): There is no transfer message. A transfer is a Bitcoin transaction whose inputs and outputs are ordered so that marked satoshis land where you want them…
+
+## Market
+
+- [PSBT formats](https://docs.pqgrind.com/market/psbt-formats.html): Trades are atomic Bitcoin transactions assembled from partially signed parts. No escrow, no custodian. The formats below are those used by the reference…
+
+## Reference
+
+- [Constants and difficulty (pending freeze)](https://docs.pqgrind.com/reference/constants.html): Pending freeze. Every number on this page may change before the start height is announced. This is the only page that states issuance numbers; every other…
+- [Byte layouts](https://docs.pqgrind.com/reference/byte-layouts.html): Reading the first group: 01 4f push 79, 79 PICK, 7a ROLL, 01 51 push 81, 79 PICK, a9 HASH160, 88 EQUALVERIFY, 01 4e push 78, 7a 7a ROLL ROLL, 01 52 push…
+- [Error codes](https://docs.pqgrind.com/reference/error-codes.html): Codes are a proposal (pending freeze). Returning them from the API is not yet available; the reference build returns free text.
+- [Test vectors](https://docs.pqgrind.com/reference/test-vectors.html): A machine-readable vector file with a published hash is not yet available. The vectors below are exact and can be checked by hand now.
+- [Glossary](https://docs.pqgrind.com/reference/glossary.html): PQGrind manual: rules, indexer, minting and wallets.
+
+## More
+
+- [Security and risks](https://docs.pqgrind.com/security.html): PQGrind manual: rules, indexer, minting and wallets.
+- [FAQ](https://docs.pqgrind.com/faq.html): Is there a rune? Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a…
+- [Changelog](https://docs.pqgrind.com/changelog.html): PQGrind manual: rules, indexer, minting and wallets.
+
+## Full text
+
+- [The whole manual as one file](https://docs.pqgrind.com/llms-full.txt)

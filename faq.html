@@ -4,7 +4,184 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQ — PQGrind docs</title>
-<meta name="description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<meta name="description" content="Is there a rune? Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a…">
+<link rel="canonical" href="https://docs.pqgrind.com/faq.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="PQGrind">
+<meta property="og:title" content="FAQ — PQGrind docs">
+<meta property="og:description" content="Is there a rune? Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a…">
+<meta property="og:url" content="https://docs.pqgrind.com/faq.html">
+<meta property="og:image" content="https://pqgrind.com/brand/share-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PQGrind Labs. Make a PQSB vault withdrawal with your own hands. Unofficial; not made, reviewed or endorsed by Espresso Systems.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@PQGrindlock">
+<meta name="twitter:title" content="FAQ — PQGrind docs">
+<meta name="twitter:description" content="Is there a rune? Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a…">
+<meta name="twitter:image" content="https://pqgrind.com/brand/share-1200x630.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "FAQPage",
+   "@id": "https://docs.pqgrind.com/faq.html#faq",
+   "url": "https://docs.pqgrind.com/faq.html",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://pqgrind.com/#website"
+   },
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Is there a rune?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a separate asset that anyone can mint while its mint is open. See Companion rune."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is this Espresso's token?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. The lock comes from Espresso Systems' published paper. This experiment has no relationship with Espresso Systems or with any author of PQSB, PQB, QSB or Binohash, and none of them has reviewed it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Who runs it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Started by anonymous developers, run with anonymous contributors. There is no company. The developers, the contributors and people they know may mint from the start and may sell."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is there a premine, presale or allocation?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Every unit comes from a mint that meets the rules on Valid mint."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does Bitcoin verify the token?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Bitcoin verifies the lock (layer 1): an invalid spend never confirms. The transaction-ID condition and the units (layer 2) are checked only by indexers. See Two layers of work."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How is this different from Atomicals bitwork?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Bitwork is a transaction-ID prefix checked only by the Atomicals indexer. Layer 2 here is similar. Layer 1 has no counterpart there: the spend is rejected by Bitcoin itself unless the search was done."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Why the first input?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The search binds the lock's spend to the whole transaction. Fixing the lock at input 0 and the units at output 0 makes the claim unambiguous."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I mint with a CPU?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes in the first two waves. The paper's model gives about 72 s per mint on an Apple M3 at 80 bits in wave 1 and 16 times that in wave 2, which needs one leading zero [P4 Table 1]. From wave 3 on each mint takes hours on a CPU, so GPUs do most of the work. How much a CPU gets also depends on fees and on everyone else's hardware (Constants)."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I mint now?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Rules are not frozen, no start height is set, and the public reference miner is not yet available."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What happens if my transaction confirms but is rejected?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The fee is paid, the lock is spent, no units are created. Check the code on Error codes."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I speed up a stuck mint?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not by replacement. Child-pays-for-parent works: spend output 0 to your own address, with the unit input first and a plain fee input after it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which wallets work?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Any wallet works for holding Bitcoin. Protecting units requires coin control and care (Holding units). A wallet that recognises units is not yet available."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Where is the indexer?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A public endpoint is not yet available. The specification is complete enough to write your own; a second independent implementation is welcome."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Will the rules change after start?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. After freeze, the published text and its hash are the rules. There is no key, vote or administrator to change them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it resist quantum attackers?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The mint's lock does, within limits. It rests on hashes rather than on ECDSA: about 150 bits at rest, and β bits in flight, which Grover reduces to about 2^{β/2} [P4 §8.3]. At 80 bits the in-flight level is low by design; see Why the lock resists quantum attackers. After the mint, units move on whatever outputs their holders choose, and ordinary addresses rely on ECDSA."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "PQGrind",
+     "item": "https://pqgrind.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Manual",
+     "item": "https://docs.pqgrind.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "FAQ",
+     "item": "https://docs.pqgrind.com/faq.html"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<link rel="alternate" type="text/markdown" href="https://docs.pqgrind.com/llms.txt" title="Plain-text index for machines">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/site.css">

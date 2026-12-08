@@ -1,0 +1,2501 @@
+# PQGrind manual: full text
+
+> PQGrind is an independent, experimental protocol on Bitcoin in which a token mint is an ordinary Bitcoin transaction that proves work twice. The transaction spends an output locked with PQSB, the hash-based spending method from Espresso Systems' paper "Practical Quantum Safe Bitcoin", which Bitcoin nodes accept only after the spender has ground through a search and which needs no change to Bitcoin; its transaction ID must also fall below a target, a second layer of work that PQGrind adds, together with its minting rules, and that indexers rather than Bitcoin consensus check. PQGrind is not an Espresso Systems project and is not affiliated with, reviewed by or endorsed by Espresso Systems or any other institution.
+
+Status: minting has not started. The rules and every issuance number are a draft, pending freeze; no start height is set and no tool has been released.
+
+This file is generated from the pages of docs.pqgrind.com, in the order of the manual's table of contents.
+
+---
+
+Source: https://docs.pqgrind.com/
+
+# Introduction
+
+PQGrind is an unofficial, independent public experiment on Bitcoin; its units have the ticker **PQSB**. It combines a quantum-resistant lock, leading-zero proof of work, colored satoshis, a Runes-readable claim and Bitcoin-style halving ([Where each idea comes from](https://docs.pqgrind.com/introduction/design-lineage.html)). A **mint** is an ordinary Bitcoin transaction that:
+
+- spends, in input 0, a PQSB-segwit lock with pins — a script published by Espresso Systems that Bitcoin nodes reject unless the spender searched for a transaction with a rare property;
+
+- has a transaction ID starting with as many zeros as the current wave asks for;
+
+- carries a claim in an `OP_RETURN` output (a Runes runestone), optionally minting a companion rune too.
+
+A valid mint marks `R` satoshis of input 0. Marked satoshis are the token's **units**; they travel with Bitcoin outputs first-in first-out, so holding and sending units is holding and sending Bitcoin outputs.
+
+```
+` layer 1: enforced by Bitcoin consensus layer 2: enforced by indexers
+─────────────────────────────────────── ──────────────────────────────────
+search → script accepts the spend at level β → txid starts with enough zeros → R units on vout[0]
+`
+```
+
+## Why the lock resists quantum attackers
+
+**Today's coins.** An ordinary Bitcoin output is protected by an ECDSA signature. Shor's algorithm, run on a large enough quantum computer, would compute the private key from the public key and let anyone sign [P4 §1, §8.3].
+
+**The lock uses hashes instead.** A PQSB lock commits to 79 hashes of secrets that the owner made in advance, like a Lamport or HORS one-time signature. Opening a commitment means revealing a secret that hashes to it. Such signatures rest only on hash functions being one-way, which is believed to hold against quantum computers [P4 §2.1].
+
+**The grinding is how Script sees the transaction.** Bitcoin Script cannot hash the transaction it is spending, so it cannot check the openings against the transaction directly. It can run `CHECKSIG`, which computes the transaction's signature digest internally. The lock makes acceptance depend on a rare relation between that digest and the opened secrets. The spender therefore has to search: vary the transaction, recompute the digest, test again. That search is the grinding, and Bitcoin nodes check its result. ECDSA here only supplies the algebra; the security argument does not assume that ECDSA is hard to forge [P4 §2.2, §5.2]. No soft fork is needed: the script uses existing opcodes and fits standard P2WSH relay [P4 §1].
+
+**What it rests on** [P4 §8.3]:
+
+| When | Classical attacker | Quantum attacker (Grover) |
+|---|---|---|
+| At rest, before the owner spends | about 150 bits: find a preimage of a 160-bit hash | about `2^75` evaluations |
+| In flight, from broadcast to the first confirmation (≈ 10 min) | the lock level `β` | about `2^{β/2}`: `2^40` at 80 bits |
+
+Grover's evaluations must run one after another on one coherent machine, each a reversible circuit of several SHA-256 computations, and splitting the work over `S` machines saves only a factor `√S`. For a spend in flight they must also finish before the spend confirms. Every spend also carries an ordinary owner signature, so it holds if either the hash-based part or ECDSA holds [P4 §8.3].
+
+**What it does not promise.**
+
+- **80 bits is a low in-flight level, chosen so that minting is cheap.** The paper prices a forgery as the mining it would replace. Under that conservative assumption an 88-bit forgery costs about 1,060 blocks of the whole network's work [P4 §8.3]. At 80 bits the cost is 256 times less, about 4 blocks. An attacker with mining-scale power over forgery trials could therefore take a mint in flight, which pays only if the mint is worth more than about four blocks' rewards. No one is known to have such hardware for these trials, but the protocol does not rely on that.
+
+- **After a mint, units sit on ordinary outputs**, with whatever scripts their holders choose. The lock protects the mint, not later holdings.
+
+- **The construction is new.** It has not been reviewed independently [P4 §6.4]. The paper itself has not formally established when a security level is sufficient for Bitcoin [P4 §1].
+
+## Contents of this manual
+
+| Section | For whom | What you get |
+|---|---|---|
+| [Concepts](https://docs.pqgrind.com/concepts/the-lock.html) | everyone | the lock, the two layers of work, units, difficulty |
+| [Protocol Specification](https://docs.pqgrind.com/protocol/index.html) | implementers | the normative rules: claim bytes, valid-mint conditions, score arithmetic, state transition, reorgs |
+| [Indexer](https://docs.pqgrind.com/indexer/data-model.html) | operators, auditors | data model, scan loop, judgment pseudocode, replay, API |
+| [Official client](https://docs.pqgrind.com/client/index.html) | minters | the planned one-command miner and wallet |
+| [Minting Guide](https://docs.pqgrind.com/minting/before-you-start.html) | minters | commands and expected output for each step |
+| [Wallet & Transfers](https://docs.pqgrind.com/wallet/holding-units.html) | holders | how not to lose units, how to split and send |
+| [Market](https://docs.pqgrind.com/market/psbt-formats.html) | traders, wallet authors | the exact PSBT layouts for listing and buying |
+| [Reference](https://docs.pqgrind.com/reference/constants.html) | everyone | constants (pending freeze), byte layouts, error codes, test vectors, glossary |
+
+Every issuance number — units per mint, number of mints, difficulty schedule, start height — appears only on [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html). Other pages use symbols (`R`, `M_max`, `W`, `H_start`).
+
+## Read this first
+
+- **Not affiliated.** No relationship with Espresso Systems, with the authors of PQSB, PQB, QSB or Binohash, or with the Atomicals project. None of them has reviewed or endorsed this experiment.
+
+- **Started by anonymous developers, run with anonymous contributors.** There is no company, no premine, no presale and no allocation. The developers, the contributors and people they know may mint from the start and may sell.
+
+- **No value is promised.** Every mint pays Bitcoin fees; units may be worth nothing.
+
+- **Nothing is frozen yet.** See [Status and scope](https://docs.pqgrind.com/introduction/status-and-scope.html).
+
+- Features marked `not yet available` do not exist yet. Do not rely on them.
+
+## Where this manual lives
+
+The manual is at [https://docs.pqgrind.com](https://docs.pqgrind.com), on the project website. The same pages are also on GitBook. Addresses linked from docs.pqgrind.com are official.
+
+## Sources
+
+- Construction: Espresso Systems, Practical Quantum Safe Bitcoin (December 2026), [https://github.com/EspressoSystems/PQSB](https://github.com/EspressoSystems/PQSB). Section numbers in this manual (`§5.2.4`, `Table 1`, …) refer to that paper.
+
+- Precedent for indexer-defined assets on Bitcoin: Ordinals and its reference indexer `ord`, [https://docs.ordinals.com/](https://docs.ordinals.com/), [https://github.com/ordinals/ord](https://github.com/ordinals/ord). Units ride on satoshis first-in first-out, following the satoshi ordering that Ordinals defines.
+
+- Precedent for leading zeros as proof of work: Dwork and Naor, "Pricing via Processing or Combatting Junk Mail", CRYPTO '92; Adam Back, Hashcash (1997; "Hashcash – A Denial of Service Counter-Measure", 2002, [http://www.hashcash.org/papers/hashcash.pdf](http://www.hashcash.org/papers/hashcash.pdf)); Satoshi Nakamoto, Bitcoin: A Peer-to-Peer Electronic Cash System (2008), §4, [https://bitcoin.org/bitcoin.pdf](https://bitcoin.org/bitcoin.pdf).
+
+- Precedent for indexer-checked transaction-ID work: Atomicals "bitwork", [https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html](https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html).
+
+- Precedents for the lock: Binohash, QSB and PQB; full citations in [Where each idea comes from](https://docs.pqgrind.com/introduction/design-lineage.html#references).
+
+- All of these are cited as precedent only. None of their authors is involved with, has reviewed or endorses PQGrind.
+
+- Claim encoding: Runes runestones, as specified in the Ordinals handbook, [https://docs.ordinals.com/runes/specification.html](https://docs.ordinals.com/runes/specification.html). The PQSB claim uses tag `127`, which Runes indexers ignore.
+
+- Protocol description: the v2 whitepaper accompanying this manual.
+
+---
+
+Source: https://docs.pqgrind.com/introduction/status-and-scope.html
+
+# Status and scope
+
+## Status
+
+| Item | State |
+|---|---|
+| Rules (this manual, v2 whitepaper) | draft, **not frozen** |
+| Issuance parameters | two internal drafts; see [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html) |
+| Start height `H_start` | not set |
+| Reference indexer | runs on a private regression-test network only |
+| Public indexer endpoint | `not yet available` |
+| Public reference miner (lock creation and search) | `not yet available` |
+| Per-block state digest | `not yet available` |
+| Published test-vector file | `not yet available` |
+| Independent second indexer | does not exist |
+| External review of the construction | none ([P4 §6.4]: "has not been reviewed independently") |
+| External review of this experiment's code | none |
+
+## What "frozen" will mean
+
+Before `H_start` the rule text, the constants page and the test vectors will be published together with their SHA-256 hashes. After that:
+
+- the text, not any program, is the rule; a program that disagrees with the text has a bug;
+
+- no parameter changes; there is no administrator, key or vote that could change one;
+
+- corrections can only clarify wording; a change of meaning would be a different experiment with a different name.
+
+## In scope
+
+- Minting by spending the lock described in [The lock](https://docs.pqgrind.com/concepts/the-lock.html).
+
+- Units that follow satoshis first-in first-out.
+
+- An indexer specification complete enough to be implemented without reading any code.
+
+## Out of scope
+
+- New cryptography. The lock is taken unchanged from the paper.
+
+- Deployment by others (no per-ticker parameters, no "deploy" operation).
+
+- Custody, bridges, exchanges, price discovery.
+
+- Any statement about value.
+
+---
+
+Source: https://docs.pqgrind.com/introduction/design-lineage.html
+
+# Where each idea comes from
+
+Nothing here is invented from scratch. Each part of the protocol takes an idea that worked on Bitcoin before and combines it with the others.
+
+| Part of this protocol | Earlier idea it follows | What is different here |
+|---|---|---|
+| PQSB-segwit lock with pins | Lamport one-time signatures [1] → Binohash [5] and QSB [6], which showed that today's Script suffices → PQB [7] → the PQSB construction published by Espresso Systems [8] | Used as the entry ticket for every mint; Bitcoin consensus itself checks the spend |
+| Leading zeros in the transaction ID | Pricing via processing [2] → Hashcash, valid when a hash starts with `k` zero bits [3] → Bitcoin's block proof-of-work, described as "similar to Adam Back's Hashcash" [4] → Atomicals bitwork, the same test on a transaction ID [9] | The number of zeros is the difficulty; anyone can check a mint by reading its transaction ID |
+| Units per mint halve each wave; total just under 21,000,000 | Bitcoin's halving and supply limit | Halving by wave instead of by block height; total 20,899,200 |
+| A first wave that ends in one night | BRC-20 and Atomicals first-night mints | Wave 1 asks for no zeros; about one minute per mint on a laptop CPU |
+| Waves 1 + 2 issue 50 % | Bitcoin's first period, 2009–2012, when GPUs joined CPUs | Wave 2 is where a graphics card starts to matter |
+| A tail that never closes | Bitcoin's subsidy halving until it reaches zero | From wave 5 on, each wave is 16 times harder; a mint whose ID starts with `000000` is a rare find |
+| Units ride on satoshis, first-in first-out | Colored Coins (2012) → Ordinals' satoshi ordering | Splitting and sending are plain Bitcoin transactions |
+| Claim inside an `OP_RETURN` runestone | Runes (and earlier Counterparty and Omni) | Uses Runes tag `127`, which Runes ignores, so Runes indexers still parse the transaction |
+| Companion rune in the same transaction | Runes open mints | One transaction mints both; the rune is visible to every Runes explorer |
+| PSBT listings | Ordinals market listings with `SIGHASH_SINGLE|ANYONECANPAY` | The exact layout is published; no platform is needed |
+| Puzzles with rewards | Bitcoin's early community bounties and puzzle transactions | Rules are published before any reward is paid |
+
+See [Issuance at a glance](https://docs.pqgrind.com/introduction/issuance-at-a-glance.html) for how the waves map onto Bitcoin's history.
+
+## References
+
+These works are cited as precedent only. None of their authors is involved with, has reviewed or endorses PQGrind.
+
+- Leslie Lamport, Constructing Digital Signatures from a One Way Function, SRI International technical report CSL-98, 1979.
+
+- Cynthia Dwork and Moni Naor, "Pricing via Processing or Combatting Junk Mail", CRYPTO '92, LNCS 740, pp. 139–147, Springer, 1993. The first proposal to make a sender pay with moderately hard computation.
+
+- Adam Back, Hashcash, announced 1997; "Hashcash – A Denial of Service Counter-Measure", 2002, [http://www.hashcash.org/papers/hashcash.pdf](http://www.hashcash.org/papers/hashcash.pdf). A stamp is valid when its hash starts with `k` zero bits.
+
+- Satoshi Nakamoto, "Bitcoin: A Peer-to-Peer Electronic Cash System", 2008, §4 Proof-of-Work, [https://bitcoin.org/bitcoin.pdf](https://bitcoin.org/bitcoin.pdf). A block hash must begin with a required number of zero bits. PQGrind's layer 2 applies the same test to a transaction ID; each hex zero is 4 zero bits.
+
+- Robin Linus, "Binohash: Transaction Introspection Without Softforks", [https://robinlinus.com/binohash.pdf](https://robinlinus.com/binohash.pdf).
+
+- Quantum-Safe Bitcoin transactions (QSB), [https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions](https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions).
+
+- Oren Yomtov, "PQB: Efficient post-quantum Bitcoin transactions without softforks", Fireblocks, December 2026, [https://github.com/fireblocks-labs/pqb/blob/main/whitepaper/PQB.pdf](https://github.com/fireblocks-labs/pqb/blob/main/whitepaper/PQB.pdf).
+
+- Espresso Systems, Practical Quantum Safe Bitcoin, December 2026, [https://github.com/EspressoSystems/PQSB](https://github.com/EspressoSystems/PQSB).
+
+- Atomicals Protocol Guide, "Bitwork Mining", [https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html](https://atomicals-community.github.io/atomicals-guide/bitwork-mining.html).
+
+---
+
+Source: https://docs.pqgrind.com/introduction/roadmap.html
+
+# Roadmap
+
+| Phase | What happens | State |
+|---|---|---|
+| 0. Preparation | Freeze the rules and publish their hash; official client (CPU and GPU); reference indexer; test vectors; full rehearsal on a test network; invite a second independent indexer | in progress |
+| 1. Announcement | Publish the frozen text, this manual and the tools; announce the start height `H_start` one to two weeks ahead; etch the companion rune; publish the incentive address and the first puzzles | not started |
+| 2. Opening night (wave 1) | Everyone starts at `H_start` at the same time, the developers included; live progress: mints so far, current wave, zeros needed next | not started |
+| 3. Main period (waves 2–3) | Second indexer, wallet support, PSBT market integrations; bounties; explainers on the lock and on leading zeros | not started |
+| 4. Long tail (wave 4 onward) | Leading-zero leaderboard; puzzles; a short report after each wave | not started |
+
+## What the rehearsal showed
+
+PQGrind Labs rehearsed waves 1 and 2 on regtest with 10 to 20 miners, using 64-bit locks and wave sizes divided by 105 (wave 1 = 30 mints). Details are on [Fees and costs](https://docs.pqgrind.com/minting/fees.html#what-the-rehearsal-showed).
+
+- **Wave 1 is limited by block space, not by search.** When blocks had room, the first block after the start took all of wave 1 and more. When blocks were full, wave 1 took 5 blocks.
+
+- **For the real wave 1**, 3,150 mints × 1,080 vB ≈ 3.4 million vB, which is at least four blocks that hold nothing else. With ordinary traffic, expect more.
+
+- **Mints past the end of a wave.** The zeros are read once per block, so in the block where a wave ends, extra mints still count at the old zeros. In the rehearsal up to 32 such mints passed in one block. Whether to keep this rule is open before the freeze ([Constants](https://docs.pqgrind.com/reference/constants.html)).
+
+## The incentive address
+
+The developers mint like everyone else. A share of their own mints goes to a public incentive address, used for bounties (a second indexer, wallet plug-ins, faster public tools) and puzzles (for example: the first valid mint whose ID starts with `000000`). The address, the share and the rules are published before `H_start`. `not yet available`.
+
+## Who builds it
+
+Started by anonymous developers, run with anonymous contributors. There is no company, no premine, no presale and no allocation. The developers, the contributors and people they know may mint from the start and may sell. Faster private tools may exist, including the developers' own.
+
+---
+
+Source: https://docs.pqgrind.com/concepts/the-lock.html
+
+# The lock
+
+The lock is the **PQSB-segwit construction with pins** from Espresso Systems' paper [P4 §6]. This experiment uses it unchanged.
+
+## Parameters
+
+| Level `β` (bits) | Commitments `N` | Positions `h` | Pinned `c` | Short-signature limits `D_ℓ` (bytes) | Script | Owner's expected trials | Source |
+|---|---|---|---|---|---|---|---|
+| 80.09 | 79 | 9 | 4 | 56, then 59 × 8 | 1,985 B | 2^31.79 | [P4 Table 1] |
+| 88.09 | 79 | 9 | 4 | 55, then 59 × 8 | 1,985 B | 2^39.79 | [P4 Table 1] |
+
+Paper timing model (same table): 80-bit ≈ 0.9 s on an RTX 5090, ≈ 72 s on an Apple M3; 88-bit ≈ 3.9 min and ≈ 5.1 h. These are the paper's model figures, not measurements of this experiment.
+
+## What the script does
+
+Reading top to bottom (exact bytes: [Byte layouts](https://docs.pqgrind.com/reference/byte-layouts.html)):
+
+- Push 79 **commitments** — 20-byte HASH160 values of signatures the owner made in advance (the **openings**).
+
+- For each of 9 **positions**, select one commitment by an index the spender supplies and check that the supplied opening hashes to it. The first 4 positions also check a 32-byte **pin** tag equal to `SHA256` of a neighbouring opening.
+
+- Drop the 66 unused commitments.
+
+- For each position, run four signature checks around an `OP_CODESEPARATOR` and require the short signature `T` to be exactly `D_ℓ` bytes.
+
+- Check the owner's ordinary signature against a 33-byte key.
+
+The script counts 201 opcodes toward the per-script limit of 201.
+
+## Why spending it is a search
+
+Each position's checks tie a fixed secret (from the opening) to a value `d` derived from the spending transaction's own signature digests. The relation holds only when `d` falls in a narrow window, which happens with probability `p = 4L/q` per trial [P4 §5.2]. The spender varies a **nonce** — in practice transaction `sequence` and `locktime` — recomputes the digests, and tests again. With pins and the layout above, the owner needs on average `2^31.79` trials at the 80-bit level [P4 §6.4].
+
+Bitcoin nodes execute the script. A transaction whose witness does not satisfy it is invalid and never confirms. This is the first layer of work, see [Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html).
+
+## Properties that matter to minters
+
+| Property | Consequence |
+|---|---|
+| One-time | Spending reveals 9 openings. A second spend of the same lock is much easier to forge. **Never reuse a lock**; never send funds to a spent lock's address. |
+| Fee fixed before search | Any change to the transaction, including its fee, invalidates the found solution. Pick the fee rate first. |
+| No replacement | Bumping fees means searching again with a new lock. |
+| Size | ≈ 1,060 vB per spend [P4 §8.2]; a mint with the claim and no change is 1,080 vB (regtest). |
+| Security | ≈ 150 bits at rest; `β` bits while in flight; ≈ `2^{β/2}` under Grover [P4 §8.3]. What this rests on and what it does not promise: [Introduction](https://docs.pqgrind.com/index.html#why-the-lock-resists-quantum-attackers). |
+
+## Status of tools
+
+- The [official client](https://docs.pqgrind.com/client/index.html) creates locks and searches on regtest; a public release is `not yet available`.
+
+---
+
+Source: https://docs.pqgrind.com/concepts/two-layers-of-work.html
+
+# Two layers of work
+
+A mint passes two independent conditions. They are searched with the same nonce but enforced by different parties.
+
+| | Layer 1 — lock | Layer 2 — transaction ID |
+|---|---|---|
+| Condition | Bitcoin Script accepts the spend of a PQSB lock at level `β ≥ 80` | in wave `n`, the `txid` starts with at least `n − 1` hex zeros |
+| Enforced by | every Bitcoin node (consensus) | the indexer described in this manual |
+| If it fails | transaction invalid, never confirms, no fee paid | transaction confirms, fee is paid, **nothing is minted** (`E07`) |
+| Expected trials | `2^31.79` at 80 bits, the same in every wave | multiplies layer 1 by `16^{n−1}` |
+| Precedent | Lamport one-time signatures (1979) → Binohash (Linus) → QSB → PQB (Fireblocks, 2026) → PQSB (Espresso Systems, 2026) | Pricing via processing (Dwork & Naor, 1992) → Hashcash (Back, 1997/2002) → Bitcoin block proof-of-work (Nakamoto, 2008, §4) → Atomicals "bitwork" (transaction-ID prefix, 2023) |
+
+Only layer 1 is "proof of work verified by Bitcoin". Layer 2 is a convention among indexers. It is the Hashcash rule that Bitcoin applies to block headers, applied here to a transaction ID, as Atomicals bitwork did. Full citations: [Where each idea comes from](https://docs.pqgrind.com/introduction/design-lineage.html). These are precedents only; none of their authors is involved with PQGrind.
+
+## How they combine
+
+```
+`loop:
+nonce ← next(nonce)
+build tx with nonce (fixed outputs, fixed fee)
+if lock_solution(tx) exists: # layer 1, probability θ
+if leading_hex_zeros(txid(tx)) ≥ zeros: # layer 2, probability 16^−zeros
+sign, broadcast
+stop
+`
+```
+
+Layer 2 filters layer-1 solutions. The `txid` is a uniform 256-bit value, so a layer-1 solution passes layer 2 with probability `16^{−zeros}`: each hex zero is 4 bits and multiplies the expected work by 16. `zeros` is read once per block ([Constants and difficulty](https://docs.pqgrind.com/reference/constants.html)); it is `n − 1` in wave `n`.
+
+## Expected trials by wave
+
+| Wave `n` | Zeros required | Layer-2 factor | Total expected trials (model) |
+|---|---|---|---|
+| 1 | 0 | 1 | 2^31.79 ≈ 3.7 billion |
+| 2 | 1 | 16 | 2^35.79 |
+| 3 | 2 | 256 | 2^39.79 |
+| 4 | 3 | 4,096 | 2^43.79 |
+| 5 | 4 | 65,536 | 2^47.79 |
+| `n` | `n − 1` | `16^{n−1}` | `2^{31.79 + 4(n−1)}` |
+
+How many units each wave pays and where each wave ends: [Issuance at a glance](https://docs.pqgrind.com/introduction/issuance-at-a-glance.html).
+
+## Lock level
+
+The minimum level is 80 bits in every wave. A lock at 88 bits is accepted but needs `2^8` more layer-1 trials and earns no extra units, so the only reason to use it is a mint that needs more protection in flight ([Security](https://docs.pqgrind.com/security.html)).
+
+**Note**
+
+**Earlier drafts.** Drafts before C combined the layers in one score, `score(β, txid) ≥ D`: a higher lock level counted for more, and the difficulty `D` changed by block. Draft C replaced this with a plain count of leading zeros and a fixed level of 80. The score rule is kept in [Score](https://docs.pqgrind.com/protocol/score.html) for reference.
+
+---
+
+Source: https://docs.pqgrind.com/introduction/issuance-at-a-glance.html
+
+# Issuance at a glance
+
+**Warning**
+
+Pending freeze. The exact numbers and rules are on [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html); this page only explains them.
+
+**One sentence:** every mint first grinds a PQSB lock that Bitcoin itself verifies; on top of that, in wave `n` the transaction ID must start with `n − 1` zeros, and each mint pays half the units of the wave before.
+
+Every mint carries two layers of work ([Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html)):
+
+| Layer | What | Checked by | Changes by wave? |
+|---|---|---|---|
+| 1. The lock | Spend a PQSB lock at 80 bits: the grinding, about `2^31.79` trials, and the post-quantum part ([The lock](https://docs.pqgrind.com/concepts/the-lock.html); [why it resists quantum attackers](https://docs.pqgrind.com/index.html#why-the-lock-resists-quantum-attackers)) | Bitcoin consensus | no |
+| 2. Leading zeros | The transaction ID starts with `n − 1` hex zeros; each zero multiplies the work by 16 | every indexer | yes, one more zero per wave |
+
+The tables below are about layer 2, the schedule.
+
+| Wave | Transaction ID starts with | Share | Like Bitcoin in | Who can mint |
+|---|---|---|---|---|
+| 1 | anything | 15 % | 2009, the first CPU miners | anyone with a laptop; about a minute per mint |
+| 2 | `0` | 35 % | 2010–2012, GPUs arrive | CPUs still work; GPUs are faster |
+| 3 | `00` | 25 % | 2012–2016 | GPUs |
+| 4 | `000` | 15 % | 2016–2020, mining farms | multi-GPU machines |
+| 5 onward | one more `0` each wave | 5 %, then halving | after 2020 | large GPU fleets; a single card can still try its luck |
+
+How hard each zero is:
+
+| Zeros | Example | Work | One laptop CPU (model) | One RTX 5090 (model) |
+|---|---|---|---|---|
+| 0 | `9c41…` | 1× | ≈ 72 s | ≈ 0.9 s |
+| 1 | `0e7a…` | 16× | ≈ 19 min | ≈ 14 s |
+| 2 | `00b3…` | 256× | ≈ 5 h | ≈ 3.8 min |
+| 3 | `0004…` | 4,096× | ≈ 3.4 days | ≈ 1 h |
+| 4 | `0000…` | 65,536× | ≈ 55 days | ≈ 16 h |
+
+Timings are derived from the PQSB paper's Table 1 [P4], not measured by this project.
+
+A wave ends when its number of mints is reached, then the next wave starts by itself. Nobody switches anything.
+
+---
+
+Source: https://docs.pqgrind.com/concepts/units.html
+
+# Units ride on satoshis
+
+A valid mint marks the first `R` satoshis of input 0. One marked satoshi is one **unit**. There are no balances stored by address and no transfer messages: the indexer just follows satoshis.
+
+## The rule in one picture
+
+Lay every input's satoshis end to end, in input order. Cut the line into outputs, in output order. Each output gets the marked satoshis that fall inside its slice.
+
+```
+`inputs [ in0: 5,000 sat ─ marked [0, R) by the mint ][ in1 … ]
+line ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+outputs [ out0 ][ out1 OP_RETURN ][ out2 change ][ fee ]
+`
+```
+
+With `R ≤ value(out0)`, all `R` units land in output 0.
+
+## Cases
+
+| # | Situation | Result |
+|---|---|---|
+| 1 | Output values cover the marked range exactly | every unit goes to the output whose slice contains it |
+| 2 | An output is smaller than the marked range in front of it | the remaining units spill into the next output |
+| 3 | Marked satoshis fall into an OP_RETURN output | those units are **burned** |
+| 4 | Marked satoshis fall past the last output (into the fee) | those units are **burned** |
+| 5 | A transaction has no marked inputs and is not a valid mint | ignored |
+| 6 | Two marked inputs | their ranges are concatenated in input order |
+
+Byte-exact version: [State transition](https://docs.pqgrind.com/protocol/state-transition.html).
+
+## Consequences
+
+- **Wallets that know nothing about units will spend them as fee or change.** Keep unit-carrying outputs out of ordinary spending; see [Holding units](https://docs.pqgrind.com/wallet/holding-units.html).
+
+- Splitting is an ordinary Bitcoin transaction. Each output must stay above Bitcoin's dust limit: 294 sat (P2WPKH) or 330 sat (P2TR).
+
+- An output holding `n` units must hold at least `n` satoshis — and at least the dust limit.
+
+---
+
+Source: https://docs.pqgrind.com/concepts/difficulty.html
+
+# Difficulty
+
+Difficulty `D` is a positive integer. It sets two things:
+
+- the **minimum lock level** `β_min(D)` that a mint may use;
+
+- the **score threshold** that the transaction ID must reach.
+
+```
+`β_min(D) = 80 + 8 · max{ i ∈ {0, 1} : D ≥ 256^i } → 80 for D The difficulty for a block is computed **once, before the first transaction of the block**, from the number of valid mints in earlier blocks. Every candidate in that block is judged against that one value. Consequences:
+
+- a schedule boundary crossed inside a block takes effect from the next block;
+
+- up to one block's worth of mints may pass at the old difficulty.
+
+## How it changes
+
+The schedule is an issuance parameter and is **pending freeze**. The numbers are on [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html); no other page repeats them.
+
+**Current proposal (Draft C): difficulty is a count of leading zeros.** Each wave asks the transaction ID, written in hex as usual, to start with one more `0` than the wave before: wave 1 asks for none, wave 2 for `0`, wave 3 for `00`, and so on. Each extra zero means about 16 times the work. The lock level stays at 80 bits in every wave.
+
+| `txid` starts with | Example | Work compared with wave 1 |
+|---|---|---|
+| anything | `9c41…` | 1× |
+| `0` | `0e7a…` | 16× |
+| `00` | `00b3…` | 256× |
+| `000` | `0004…` | 4,096× |
+
+Anyone can check a mint by looking at its transaction ID. Earlier drafts used a score multiplier (`D` below) instead; the score rule on [Score](https://docs.pqgrind.com/protocol/score.html) still describes them.
+
+Watch a search
+
+**Simulation, not the rule.** The txid is a real double SHA-256 of a made-up transaction; the nine signature lengths are drawn with made-up odds so that a result shows up within seconds. Pick a wave to see how one more leading zero changes the odds. A real 80-bit search needs about 2^31.8 attempts on average (PQSB paper, Table 1).
+
+## Reading the current value
+
+From an indexer (local only for now; a public endpoint is `not yet available`):
+
+```
+curl -s "$INDEXER/api/mintjob" | jq '{wave, zeros, units, min_tier}'
+```
+
+```
+{
+"wave": "",
+"zeros": "",
+"units": "",
+"min_tier": 80
+}
+```
+
+(Proposed shape for Draft C.) `zeros` is the number of leading hex zeros the `txid` needs in the next block.
+
+---
+
+Source: https://docs.pqgrind.com/concepts/companion-rune.html
+
+# Companion rune (dual mining)
+
+**Warning**
+
+Proposed, **pending freeze**. Requires claim [Format B](https://docs.pqgrind.com/protocol/claim-output.html#format-b-runestone-proposed). The rune has not been etched; its name and terms are on [Constants](https://docs.pqgrind.com/reference/constants.html).
+
+## What it is
+
+A PQSB mint in Format B carries a runestone. That runestone can also contain a Runes **Mint** field for one ordinary rune, the companion rune. Every Runes indexer, wallet and explorer then sees the companion rune minted in the same transaction, without knowing anything about PQSB.
+
+```
+`one Bitcoin transaction
+├─ input 0: PQSB lock spent → layer 1 (Bitcoin)
+├─ output 0: recipient ← R PQSB units (this indexer)
+│ ← companion runes (Runes indexers)
+└─ output k: OP_RETURN OP_13 runestone
+tag 127 = PQSB claim → read by this indexer
+tag 20 = Mint → read by Runes indexers
+`
+```
+
+Watch the runestone being read
+
+**Illustration.** The bytes are the Format B example on [Claim output](https://docs.pqgrind.com/protocol/claim-output.html#format-b-runestone-proposed); the rune id `980000:1234` is made up. The claim value is decoded in your browser from its bytes. Format B and the companion rune are pending freeze.
+
+## What it is not
+
+| Statement | True? |
+|---|---|
+| Companion runes are PQSB units | **No.** Two different assets, two different ledgers. PQSB balances come only from this indexer. |
+| Only PQSB minters can get companion runes | **No.** Runes mint terms cannot require a search. Anyone may mint the companion rune with an ordinary transaction while its mint is open. |
+| The two supplies match | **No.** Companion supply follows the rune's own cap and amount and includes mints by non-PQSB transactions. |
+| A failed companion mint invalidates the PQSB mint | **No.** If the rune's mint is closed or its cap is reached, Runes simply mints nothing; the PQSB mint is judged on its own rules. |
+
+## Why do it
+
+- Visibility: the mint shows up in every Runes explorer and wallet.
+
+- Runes-aware wallets treat output 0 as a rune-holding output and avoid spending it as fee, which also protects the PQSB units on it.
+
+## Etching
+
+- Etched once, before `H_start`, by an ordinary Runes etching transaction: premine `0`, open mint terms, mint window starting at or before `H_start`.
+
+- Runes requires a commitment to the name in a Taproot input with at least six confirmations, and the name must be unlocked at the etching height. Per the Runes documentation, each name length unlocks gradually over a 17,500-block period: five-letter names finish unlocking at block 980,000, four-letter names unlock between blocks 980,000 and 997,500, and names of six or more letters are already unlocked. The exact schedule is in the `ord` code.
+
+- The etching transaction must not be linked to any identity.
+
+## Hazards for holders
+
+- **Both assets sit on output 0.** Selling the companion rune on a Runes market moves the whole output, PQSB units included, unless the output is split first. Selling PQSB units through a PQSB listing likewise moves the companion runes on that output.
+
+- **Different movement rules.** In a transfer without edicts, Runes sends all unallocated runes to the first non-OP_RETURN output, while PQSB units are cut first-in first-out. A split such as `[600 → A, 400 → B]` gives A and B PQSB units 600/400 but gives **all** companion runes to A.
+
+- **Cenotaphs.** A malformed runestone burns the runes on its inputs. Use tools that build runestones correctly.
+
+Recommended practice: after minting, split output 0 into one output carrying the PQSB units and one carrying the companion runes, then manage them separately.
+
+---
+
+Source: https://docs.pqgrind.com/protocol/
+
+# Overview and conformance
+
+This section is **normative**. An indexer conforms if, for every block from `H_start` onward, it produces the same set of valid mints, the same unit ledger, and the same burned count as these pages define.
+
+## Pages
+
+| Page | Defines |
+|---|---|
+| [Claim output](https://docs.pqgrind.com/protocol/claim-output.html) | the 13-byte OP_RETURN and how to parse it |
+| [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html) | candidate selection and the nine ordered conditions |
+| [Score](https://docs.pqgrind.com/protocol/score.html) | exact integer arithmetic for layer 2 and the minimum level |
+| [State transition](https://docs.pqgrind.com/protocol/state-transition.html) | how units are created, moved and burned |
+| [Reorganizations](https://docs.pqgrind.com/protocol/reorganizations.html) | what happens when blocks are replaced |
+| [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html) | every issuance number (pending freeze) |
+
+## Conventions
+
+- `txid` is the transaction ID as shown by Bitcoin Core and block explorers (display order), read as an unsigned big-endian 256-bit integer. Equivalently: `SHA256d(non-witness serialization)`, byte-reversed, big-endian.
+
+- Integer division is floor division. No floating point anywhere in the rules.
+
+- Byte strings are written in hex, most significant nibble first, in the order they appear on the wire.
+
+- "Output `k`" is `tx.vout[k]`, counting from 0.
+
+- MUST, MUST NOT, SHOULD as in RFC 2119.
+
+## Precedence
+
+When this text, the whitepaper and any program disagree, this text (as frozen, with its published hash) wins. Disagreements in programs are bugs; disagreements between this text and the whitepaper are to be reported and resolved before freeze.
+
+## What the indexer does not check
+
+The indexer does **not** re-verify signatures or the lock's cryptographic relation. It relies on the fact that the transaction is confirmed: Bitcoin nodes executed the script, so the witness satisfied it. The indexer checks that the script is exactly the expected template and that the witness has the expected shape. A different script that merely "looks like" the lock fails the template check.
+
+---
+
+Source: https://docs.pqgrind.com/protocol/claim-output.html
+
+# Claim output
+
+**Warning**
+
+Two formats are described. **Format B (runestone)** is the proposed format: a Runes-valid runestone that also carries the PQSB claim, so that Runes indexers see the transaction and a companion rune can be minted in the same transaction. **Format A** is what the test-network reference build implements today. Only one will be frozen; both are **pending freeze**.
+
+## Format B — runestone (proposed)
+
+### Why
+
+- Runes indexers recognise the transaction as carrying a valid runestone.
+
+- The same runestone can mint the [companion rune](https://docs.pqgrind.com/concepts/companion-rune.html) ("dual mining").
+
+- One OP_RETURN output instead of two.
+
+### Runes rules this relies on
+
+From the Runes documentation ([https://docs.ordinals.com/runes/specification.html](https://docs.ordinals.com/runes/specification.html); the `ord` code is normative there):
+
+| Rule | Consequence for us |
+|---|---|
+| The runestone is the **first** output whose script begins `OP_RETURN OP_13` (`6a 5d`); later ones are ignored | the claim must be in that first output |
+| Payload = concatenated data pushes after `OP_13`, decoded as LEB128 integers; truncated or over-long integers make a **cenotaph** | encode carefully |
+| Integers are tag/value pairs; tag `0` (Body) starts edicts | our fields go **before** any tag `0`; we use no tag `0` |
+| Unrecognised **odd** tags are ignored; unrecognised **even** tags make a cenotaph | our claim uses an odd tag |
+| Tag `127` is named `Nop` and is "unrecognized" | we use tag `127` |
+| "All unused tags are reserved … may be assigned at any time, and should not be used" | residual risk: a future Runes change could give `127` a meaning |
+| A cenotaph burns all input runes; a cenotaph mint counts against the cap and its runes are burned | our indexer rejects any claim whose runestone would be a cenotaph |
+| Minted runes go to the first non-OP_RETURN output unless a Pointer says otherwise | companion runes land on output 0, the same output as the PQSB units |
+
+### Layout
+
+```
+`6a OP_RETURN
+5d OP_13
+one direct push of n bytes (n ≤ 75)
+7f tag 127 (Nop)
+claim value, see below
+[14 tag 20 (Mint): companion rune id, block — optional
+14 ] tag 20 (Mint): companion rune id, tx index — optional
+`
+```
+
+Claim value `v`: the bytes below read as a **little-endian** integer (trailing zero bytes therefore disappear in the encoding):
+
+```
+`byte 0..3 50 51 53 42 "PQSB"
+4 03 claim version 3 (runestone format)
+5 4d "M"
+6 00 target output index (must be 0)
+7..15 00 must be zero
+`
+```
+
+`v = 0x4d0342535150`, LEB128 `d0a2cd92b4a013` (7 bytes).
+
+Examples:
+
+| Variant | Script (hex) | Size |
+|---|---|---|
+| claim only | `6a5d087fd0a2cd92b4a013` | 11 bytes |
+| claim + companion mint, rune id `980000:1234` (illustrative id) | `6a5d0f7fd0a2cd92b4a01314a0e83b14d209` | 18 bytes |
+
+### Parsing (normative, Format B)
+
+```
+`function PARSE_CLAIM_B(tx):
+out ← first output whose script starts 6a 5d # Runes rule
+if none: return none
+pushes ← data pushes after 6a 5d; if any opcode ≥ 0x4f: return none
+ints ← LEB128-decode(concat(pushes)); if truncated or any int > 2^128−1 or > 18 bytes: return none
+if len(ints) odd: return none # tag without value
+fields ← pairs (tag, value) in order
+if any tag ∉ {127, 20}: return {op: other} # strict whitelist: no Body, no edicts, no etching, no pointer
+claims ← values of tag 127; if len(claims) ≠ 1: return {op: other}
+b ← to_bytes_le(claims[0], 16)
+if b[0:4] ≠ "PQSB" or b[4] ≠ 0x03 or b[5] ≠ "M" or any(b[7:16]): return {op: other}
+mint ← values of tag 20; if len(mint) ∉ {0, 2}: return {op: other}
+return {op: mint, target: b[6], companion: mint}
+`
+```
+
+The whitelist keeps every accepted claim inside a runestone that Runes parses without a cenotaph. Whether the companion mint succeeds on the Runes side (mint open, cap not reached) does **not** affect PQSB validity.
+
+Candidate test (a) on [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html) becomes: `PARSE_CLAIM_B(tx)` is not `none`.
+
+## Format A — direct push (implemented on the test network)
+
+### Layout
+
+```
+`offset bytes field
+0 6a OP_RETURN
+1 0b direct push of 11 bytes
+2..5 50 51 53 42 magic "PQSB"
+6 02 claim version
+7 4d operation "M" (mint)
+8..11 50 51 53 42 ticker "PQSB"
+12 00 target output index
+`
+```
+
+Full script, hex: `6a0b50515342024d5051534200` (13 bytes). Output value: any; `0` is normal.
+
+### Parsing (normative, Format A)
+
+```
+`function PARSE_CLAIM(tx):
+for out in tx.vout: # in output order
+s ← out.scriptPubKey
+if len(s) Rules that follow (Format A):
+
+- Only the **first** output carrying the magic counts. A malformed first claim is not rescued by a correct second one.
+
+- `OP_PUSHDATA1/2/4` encodings are not recognised.
+
+- The ticker must equal `"PQSB"`; the target must be `0` (checked in [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html), condition 6).
+
+- A transaction is a **candidate** only if some output script begins with `6a0b50515342`. Other transactions with marked inputs are still processed as transfers.
+
+## Where to put it (both formats)
+
+Any output position except 0. Output 0 receives the units. A typical mint: `[out0 recipient ≥ R sat][out1 claim][out2 change]`.
+
+---
+
+Source: https://docs.pqgrind.com/protocol/valid-mint.html
+
+# Valid mint
+
+## Candidates
+
+A confirmed, non-coinbase transaction `tx` in a block at height `h` is a **candidate** iff
+
+- (a) the transaction carries a claim: under [Format B](https://docs.pqgrind.com/protocol/claim-output.html#format-b-runestone-proposed), `PARSE_CLAIM_B(tx)` is not `none` (the first output beginning `6a 5d` decodes cleanly and contains tag `127`); under Format A, some output script begins with `6a 0b 50 51 53 42`; and
+
+- (b) the output spent by `tx.vin[0]` is P2WSH (`00 20 ‖ 32 bytes`).
+
+Non-candidates are not recorded. Candidates are recorded either as a mint or as a rejection with a code.
+
+## Conditions
+
+Let `D = D(h)` be the block's difficulty ([Difficulty](https://docs.pqgrind.com/concepts/difficulty.html)). A candidate is a **valid mint** iff all of the following hold. They are evaluated in this order; the first failure gives the rejection code ([Error codes](https://docs.pqgrind.com/reference/error-codes.html)).
+
+| # | Condition | Code on failure |
+|---|---|---|
+| 1 | `h ≥ H_start` (blocks below are skipped entirely) | — |
+| 2 | witness has ≥ 3 items and `SHA256(witness[last])` equals the 32-byte program of the spent output | `E02` |
+| 3 | `witness[last]` equals the lock template at some level `β ∈ {80, 88}`, `β ≥ β_min(D)` | `E03` |
+| 4 | witness shape (below) | `E04` |
+| 5 | `PARSE_CLAIM(tx)` (format of the frozen rule) returns `op = mint` (Format A: and ticker `"PQSB"`) | `E05` |
+| 6 | target index is `0`, `tx.vout[0]` exists and is not OP_RETURN | `E06` |
+| 7 | Draft C: `int(txid) < 16^(64 − zeros(h))`, i.e. at least `zeros(h)` leading hex zeros (earlier drafts: `score_fp(β, txid) ≥ ONE · D`) | `E07` |
+| 8 | value of the output spent by `tx.vin[0]` `≥ R` | `E08` |
+| 9 | valid mints so far (earlier blocks plus earlier in this block) `< M_max` | `E09` |
+
+Level search for 3–4: try `β = β_min(D), β_min(D)+8, … ≤ 88`; use the first `β` at which both 3 and 4 pass. If none passes, report the code from the lowest level tried.
+
+## Witness shape (condition 4)
+
+With `h = 9` positions and `c = 4` pins the witness has `2 + 5h + c = 51` items:
+
+```
+`index content check
+0 owner signature non-empty, last byte 0x01
+1..45 positions 8 … 4 (5 items), per position:
+then 3 … 0 (6 items) T: strict DER, r = x(½G), hash type 0x01, len = D_ℓ
+[tag], T, A, Σ, B, j Σ: strict DER, r = x(½G), hash type 0x01
+A, B: 33 bytes; j: ≤ 1 byte; tag: 32 bytes
+50 witness script (conditions 2–3)
+`
+```
+
+`x(½G) = 3b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63` (21 bytes, the short r value used by the construction).
+
+Strict DER here means: `30 L 02 rl r 02 sl s ht` with `L = len − 3`, `rl, sl > 0`, and the lengths consistent; no other padding check is made.
+
+## Same-block ordering
+
+Mints in one block are counted in block order (`pos(tx)`). This matters only for condition 9 and for the schedule boundary on [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html).
+
+## Effects
+
+- Valid: `mints ← mints + 1`; `R` units are added at offset 0 of input 0, then [State transition](https://docs.pqgrind.com/protocol/state-transition.html) runs.
+
+- Rejected: no units are created; marked satoshis on the inputs (if any) still move under [State transition](https://docs.pqgrind.com/protocol/state-transition.html).
+
+---
+
+Source: https://docs.pqgrind.com/protocol/score.html
+
+# Score
+
+**Note**
+
+The current proposal (Draft C) does not use a score: it asks for leading hex zeros in the `txid` ([Difficulty](https://docs.pqgrind.com/concepts/difficulty.html), [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html) condition 7). This page describes the score rule of the earlier drafts, kept because Draft C is not frozen. At 80 bits, `zeros` leading zeros equals a score of at least `16^zeros`, except at the single boundary value.
+
+## Definition
+
+```
+`ONE = 2^16
+MAX = 2^256
+k(β) = (β − 80) / 8 # 0 for 80-bit, 1 for 88-bit
+
+score_fp(β, txid) = floor( ONE · 256^k(β) · MAX / max(1, txid) )
+
+layer 2 holds ⇔ score_fp(β, txid) ≥ ONE · D
+`
+```
+
+All quantities are unbounded integers. `txid` is read in display order as a big-endian integer ([conventions](https://docs.pqgrind.com/protocol/index.html#conventions)).
+
+## Equivalent target form
+
+For integer `D ≥ 1` (the values of `D` below are arithmetic examples, not the schedule):
+
+```
+`score_fp(β, txid) ≥ ONE·D ⇔ txid ≤ floor( 256^k · MAX / D )
+`
+```
+
+| `D` | `β` | Condition | Meaning |
+|---|---|---|---|
+| 1 | 80 | `txid ≤ 2^256` | always true |
+| 32 | 80 | `txid ≤ 2^251` | top 5 bits zero (or exactly `2^251`) |
+| 256 | 88 | `txid ≤ 2^256` | always true at 88 bits |
+| 1,024 | 88 | `txid ≤ 2^254` | top 2 bits zero (or exactly `2^254`) |
+| 1,024 | 80 | not allowed | `β_min(1024) = 88` |
+
+## Minimum level
+
+```
+`β_min(D) = 80 + 8 · max{ i ∈ {0, 1} : D ≥ 256^i }
+`
+```
+
+Levels above 88 are not recognised. A spend at a level above `β_min(D)` is accepted and its extra work is credited through `256^k`.
+
+## Display
+
+APIs may display `score_fp / ONE` as a decimal (e.g. `69.06`). Displayed values are informative; comparisons MUST use the integers.
+
+## Worked examples
+
+See [Test vectors](https://docs.pqgrind.com/reference/test-vectors.html#score-earlier-drafts) for exact integers, including the boundary cases `txid = 2^251` and `2^251 + 1`.
+
+## Implementation note
+
+The reference indexer's API field `txid_target` shows `floor(256^k · MAX / D) − 1`, one below the rule's boundary. A transaction with `txid` exactly at the boundary is valid under the rule. This display difference is listed for fixing before freeze.
+
+---
+
+Source: https://docs.pqgrind.com/protocol/state-transition.html
+
+# State transition
+
+## State
+
+| Name | Type | Meaning |
+|---|---|---|
+| `U` | map `outpoint → list of [a, b)` | marked ranges per unspent output, offsets relative to that output's first satoshi; sorted, disjoint, non-adjacent |
+| `mints` | integer | valid mints so far |
+| `burned` | integer | units sent to OP_RETURN outputs or to fees |
+| `tip` | (height, block hash) | last applied block |
+
+Derived: `circulating = mints · R − burned` (see the open issue below).
+
+## Block
+
+```
+`procedure APPLY_BLOCK(block, h):
+tip ← (h, block.hash)
+if h lo])
+if got = []: continue
+n ← Σ (b − a) over got
+if tx.vout[k] is OP_RETURN: burned += n
+else: U[(txid, k)] ← got
+given += n
+burned += |line| − given # the part that fell into the fee
+`
+```
+
+`|line|` is the total length of the merged ranges.
+
+## Worked cases
+
+Cases 1, 2 and 4 are mints whose input 0 is worth 5,000 sat; case 3 is a transfer. Values in sat; `R` as on the constants page.
+
+| # | Inputs (value, marked) | Outputs (value) | Result |
+|---|---|---|---|
+| 1 | in0 (5,000, new `[0, R)`) | `[R, claim 0, change]` | out0 gets `[0, R)` |
+| 2 | in0 (5,000, new `[0, R)`) | `[R/2, claim 0, change ≥ R/2]` | out0 `[0, R/2)`; out1 (OP_RETURN, value 0) covers nothing; out2 `[0, R/2)` |
+| 3 | in0 (1,000, `[0, 1,000)`), in1 (600, `[0, 600)`) | `[1,200, 400]` | line `[0, 1,600)`; out0 `[0, 1,200)`; out1 `[0, 400)` |
+| 4 | in0 (`R + 100`, new `[0, R)`) | `[R/2, claim 0]` | out0 `[0, R/2)`; the other `R/2` fall into the fee and are burned |
+
+Byte-level example of case 1 without change (input 0 worth exactly `R` + fee, outputs `[R, claim]`): [Byte layouts](https://docs.pqgrind.com/reference/byte-layouts.html#a-real-mint).
+
+## Open issue (pending freeze)
+
+If input 0 of a valid mint **already carries** marked ranges inside `[0, R)`, `MERGE` unites them with the new range. `mints` grows by 1 while the ledger grows by less than `R`, so `mints · R − burned` overstates the circulating count. The frozen rule must either reject such mints (a new code) or define the overlap. Until then, minters SHOULD fund input 0 with unmarked satoshis.
+
+## Invariants (for testing)
+
+- `Σ_{o ∈ U} |U[o]| + burned = mints · R` when no overlap case has occurred.
+
+- For each `o ∈ U`, every range lies inside `[0, value(o))`.
+
+- Replaying the same blocks gives the same `U`, `mints`, `burned` ([Replay and compare](https://docs.pqgrind.com/indexer/replay-and-compare.html)).
+
+---
+
+Source: https://docs.pqgrind.com/protocol/reorganizations.html
+
+# Reorganizations
+
+## Rule
+
+State is a function of the best chain. When the best chain changes, an indexer MUST produce the state it would have produced had it only ever seen the new chain.
+
+## Reference behaviour
+
+```
+`on each poll:
+node_tip ← node.getbestblockhash()
+if state.tip.height ≥ 0 and node.getblockhash(state.tip.height) ≠ state.tip.hash:
+state ← EMPTY # discard everything
+for h in state.tip.height + 1 … node.height:
+APPLY_BLOCK(node.getblock(h), h)
+`
+```
+
+Full replay is simple and deterministic; it costs time proportional to the chain since `H_start`. A per-block undo log would be faster and must give the same result.
+
+## Effects on mints
+
+| Event | Result |
+|---|---|
+| A mint's block is replaced and the mint is not re-included | the mint and its units disappear; transfers that spent them disappear too |
+| The mint is re-included in a later block | it is judged again with that block's `D` and the new count of earlier mints; it may now fail condition 3, 7 or 9 |
+| A competing mint is included earlier on the new chain | ordering changes can move the schedule boundary and `M_max` cut-off |
+
+Minters bear these risks. Bitcoin's own advice applies: wait for confirmations.
+
+## Reporting depth
+
+How many confirmations an indexer reports before calling a mint "final" is **pending freeze**. The API currently reports raw `confirmations`; a `final` flag is `not yet available`.
+
+---
+
+Source: https://docs.pqgrind.com/indexer/data-model.html
+
+# Data model
+
+The reference indexer keeps everything in memory and rebuilds it from the node on start. The records below are what any conforming indexer needs; field names match the HTTP API.
+
+## Ledger entry (one per unspent output that carries units)
+
+| Field | Type | Example | Notes |
+|---|---|---|---|
+| `outpoint` | `txid:vout` | `774046f9…b22b:0` | key |
+| `addr` | string | `bcrt1q…` | from the output script; informative only |
+| `value` | integer sat | `1000` | output value |
+| `ranges` | list of `[a, b)` | `[[0, 1000)]` | relative to the output's first satoshi |
+| `amount` | integer | `1000` | `Σ (b − a)` |
+| `height` | integer | `203` | block of the creating transaction |
+
+## Mint record
+
+| Field | Example | Notes |
+|---|---|---|
+| `n` | `1` | 1-based mint number |
+| `txid` | `774046f9…b22b` | |
+| `height` | `203` | |
+| `tier` | `80` | lock level `β` that matched |
+| `addr` | `bcrt1q…` | address of output 0 |
+| `wave` | `1` | schedule step in force (Drafts A and C) |
+| `zeros` | `0` | leading hex zeros required in the block (Draft C) |
+
+## Rejection record
+
+| Field | Notes |
+|---|---|
+| `txid`, `height` | |
+| `code` | `E02`…`E09` ([Error codes](https://docs.pqgrind.com/reference/error-codes.html)) — the regtest client stores these codes |
+| `why` | list of per-condition lines |
+
+## Event (one per transaction that moved units)
+
+| Field | Example |
+|---|---|
+| `txid`, `height` | |
+| `kind` | `mint` or `transfer` |
+| `delta` | `{"bcrt1q…": 1000}` — net change per address; special keys for OP_RETURN burns and fee burns |
+
+## Chain position
+
+| Field | Notes |
+|---|---|
+| `height`, `tip` | last applied block |
+| `hashes` | hash of every applied block, used for reorg detection and for the [state digest](https://docs.pqgrind.com/indexer/state-digest.html) |
+| `mints`, `burned` | counters |
+| `d_fp` | difficulty in force for the next block, `ONE · D` |
+
+## Storage
+
+The reference build has no database; it replays on start. An indexer with persistent storage MUST store enough to undo a block (spent ledger entries per block) or fall back to full replay.
+
+---
+
+Source: https://docs.pqgrind.com/indexer/scan.html
+
+# Scanning blocks
+
+## Requirements
+
+- A Bitcoin Core node. `txindex` is not needed for scanning (whole blocks are read); it is needed only for the `/api/tx` lookup of arbitrary transactions.
+
+- RPC method `getblock <hash> 3` (verbosity 3 includes `prevout` for every input: value and script of the spent output). Available since Bitcoin Core 23.0.
+
+- Read-only RPC access. The indexer never signs or broadcasts.
+
+## Loop
+
+```
+`every 2 seconds:
+tip ← getblockcount()
+if state.height ≥ 0 and getblockhash(state.height) ≠ state.tip:
+state ← EMPTY # reorg: replay from scratch
+while state.height Values arrive as BTC decimals; convert with `round(value · 10^8)` to integer satoshis.
+
+## Cost
+
+Full replay on the private test network (a few hundred blocks) takes seconds. On mainnet, replay time grows with the number of blocks since `H_start` and with block size; an undo log is advisable for a public deployment.
+
+## Known issue
+
+If the node's height drops below the indexer's height (a reorg to a shorter chain), `getblockhash(state.height)` fails and the reference loop stops advancing until the node's chain grows back. A conforming indexer SHOULD treat this as a reorg.
+
+---
+
+Source: https://docs.pqgrind.com/indexer/judgment.html
+
+# Judgment pseudocode
+
+Complete and self-contained; implements [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html) with issuance Draft C and claim Format B, both pending freeze. Constants are symbols from [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html).
+
+```
+`constant ONE = 2^16
+constant MAX = 2^256
+constant R_HALF = 3b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63 # 21 bytes
+constant LEVELS = {80: LOCK_80, 88: LOCK_88} # template builders
+
+function IS_CANDIDATE(tx):
+return PARSE_CLAIM_B(tx) ≠ none # first 6a5d output decodes and has tag 127
+and tx.vin[0].prevout.script starts with 0020
+
+function JUDGE(tx, h, zeros, mints_before): # zeros read once per block from m(h);
+# mints_before includes earlier mints in this block
+wit ← tx.vin[0].witness
+spk ← tx.vin[0].prevout.script
+if len(wit) > (WAVE(mints_before) − 1))
+
+function MATCH_TEMPLATE(script, lock):
+# the 79 commitments and the final key are free; everything else is fixed
+if len(script) ≠ 1985: return false
+C ← [script[1 + 21·i : 21 + 21·i] for i in 0 … 78] # each push is 0x14 ‖ 20 bytes
+pub ← script[-34 : -1] # 0x21 ‖ 33 bytes ‖ OP_CHECKSIG
+return BUILD_TEMPLATE(C, pub, lock) = script
+
+function WITNESS_SHAPE(wit, lock): # h = 9 positions, c = 4 pins
+if len(wit) ≠ 2 + 5·9 + 4: return false
+if wit[0] = empty or last(wit[0]) ≠ 0x01: return false
+end ← len(wit) − 1
+for pos in 0 … 8: # position 0 sits just below the script
+n ← 6 if pos 1: return false
+if pos 0 and sig[4 + rl] = 0x02 and sl > 0 and 6 + rl + sl = len(sig) − 1
+`
+```
+
+`BUILD_TEMPLATE` emits exactly the byte sequence on [Byte layouts](https://docs.pqgrind.com/reference/byte-layouts.html#lock-script), with `D_ℓ` taken from the level.
+
+## Notes
+
+- `tx.txid` may be taken from the node or recomputed from the non-witness serialization; they MUST agree.
+
+- The loop over levels tests 80 first. A transaction at 88 bits matches at 88 after failing at 80 (the scripts differ in one byte); under Draft C it gets no extra credit.
+
+- `WAVE(m)` is the smallest `n` with `m < END[n]` ([Constants](https://docs.pqgrind.com/reference/constants.html)). Condition 8 checks the lock value against that same `R`.
+
+- Under the earlier drafts, condition 7 was `SCORE_FP(β, txid) < ONE · D` ([Score](https://docs.pqgrind.com/protocol/score.html)).
+
+- If neither level matches, the reported code is the one from the lowest level (usually `E03`).
+
+---
+
+Source: https://docs.pqgrind.com/indexer/state-digest.html
+
+# State digest
+
+**Note**
+
+`not yet available`. This page is the proposed format; it is **pending freeze** and no indexer computes it yet.
+
+## Purpose
+
+Two indexers agree if and only if their digests agree at every height. Publishing the digest per block lets anyone compare without exchanging the whole ledger.
+
+## Proposed format
+
+After applying block `h`:
+
+```
+`entries ← sorted list over U of:
+txid (32 bytes, display order)
+‖ vout (4 bytes, big-endian)
+‖ count (4 bytes, big-endian) # number of ranges
+‖ for each range: a (8 bytes BE) ‖ b (8 bytes BE)
+sorted by (txid, vout)
+
+ledger_hash ← SHA256( concat(entries) )
+
+digest(h) ← SHA256( "PQSB-STATE-v1"
+‖ h (4 bytes BE)
+‖ hash(h) (32 bytes, display order)
+‖ mints (8 bytes BE)
+‖ burned (8 bytes BE)
+‖ ledger_hash
+‖ digest(h − 1) ) # digest(H_start − 1) = 32 zero bytes
+`
+```
+
+Chaining `digest(h − 1)` makes a single value at the tip commit to the whole history.
+
+## Open questions
+
+- Whether to include rejected candidates (with codes) in the digest. Including them catches disagreements in rejection reasons earlier.
+
+- Byte order of `txid` inside the digest (display order proposed, to match explorers).
+
+- Whether to publish every block or every `n` blocks.
+
+---
+
+Source: https://docs.pqgrind.com/indexer/replay-and-compare.html
+
+# Replay and compare
+
+## Replay (available)
+
+The reference indexer holds no persistent state. Restarting it replays every block from height 0 (recording hashes) and applies blocks from `H_start`. Replay is deterministic: same chain in, same ledger out.
+
+Check it yourself on any indexer exposing the API:
+
+```
+curl -s "$INDEXER/api/status" | jq '{height, mints, burned, circulating, holders}' > before.json
+# restart the indexer, wait until it reaches the same height
+curl -s "$INDEXER/api/status" | jq '{height, mints, burned, circulating, holders}' > after.json
+diff before.json after.json && echo "replay identical"
+```
+
+Expected output:
+
+```
+`replay identical
+`
+```
+
+Counters are a weak check. The full check is the ledger:
+
+```
+curl -s "$INDEXER/api/holders" | jq -S . | shasum -a 256
+```
+
+Run on both sides; equal hashes mean equal per-address totals.
+
+## Compare two indexers
+
+| Step | Command | Status |
+|---|---|---|
+| Same tip | `curl -s $A/api/status \| jq .height` vs `$B` | available |
+| Same counters | `mints`, `burned` from `/api/status` | available |
+| Same holder totals | hash of `/api/holders` | available |
+| Same per-output ranges | hash of a full ledger dump | `not yet available` (no dump endpoint) |
+| Same per-block digest | [State digest](https://docs.pqgrind.com/indexer/state-digest.html) | `not yet available` |
+| Bisect to first differing block | digest by height | `not yet available` |
+
+## When they differ
+
+- Find the lowest height where counters differ (query both at increasing heights — needs a height parameter, `not yet available`; until then compare event lists from `/api/events`).
+
+- Take the transactions in that block that appear in one side's mints or rejections but not the other's.
+
+- Run [Judgment pseudocode](https://docs.pqgrind.com/indexer/judgment.html) by hand on each; the side that disagrees with the text is wrong.
+
+- Report with the block height, txid and the condition number.
+
+---
+
+Source: https://docs.pqgrind.com/indexer/api.html
+
+# HTTP API
+
+**Warning**
+
+The reference indexer runs only on a private test network. A public endpoint is `not yet available`. Examples below are from that network; issuance fields are shown as symbols because the test network uses a scaled-down profile.
+
+Base URL below: `$INDEXER`. All responses are JSON. All read endpoints are `GET`. Amounts are integers in units (= satoshis) unless noted.
+
+## Read endpoints
+
+| Endpoint | Returns |
+|---|---|
+| `/api/status` | counters, current difficulty and schedule position |
+| `/api/mintjob` | everything a miner needs to build a candidate now |
+| `/api/mints` | mint records, newest first |
+| `/api/rejects` | rejected candidates with reasons |
+| `/api/events` | events (transactions that moved units) |
+| `/api/holders` | `[[address, amount], …]`, largest first |
+| `/api/address/<addr>` | balance, unit-carrying outputs, history |
+| `/api/utxo/<txid>:<vout>` | ranges on one output |
+| `/api/tx/<txid>` | event, mint or rejection, per-condition reasons, inputs/outputs |
+| `/api/block/<height>` | events in one block |
+| `/api/epochs` | schedule-step changes (name kept for compatibility) |
+
+## `/api/status`
+
+```
+curl -s "$INDEXER/api/status"
+```
+
+```
+{
+"tick": "PQSB",
+"height": 321,
+"start": "",
+"mints": 33,
+"max_mints": "",
+"reward": "",
+"minted": "",
+"burned": 600,
+"circulating": "",
+"holders": 13,
+"claim": "6a5d087fd0a2cd92b4a013",
+"wave": "",
+"zeros": "",
+"min_tier": 80,
+"node_height": 321,
+"indexer_error": ""
+}
+```
+
+`indexer_error` is non-empty when the last sync failed; the data is then stale.
+
+## `/api/mintjob`
+
+```
+{
+"tick": "PQSB",
+"height": 321,
+"wave": "",
+"zeros": "",
+"units": "",
+"min_tier": 80,
+"claim": "6a5d087fd0a2cd92b4a013",
+"token_output_index": 0,
+"min_lock_sats": "",
+"expected_trials": 3713159134
+}
+```
+
+| Field | Use |
+|---|---|
+| `wave`, `zeros`, `units` | current wave, leading hex zeros the `txid` needs, units per mint (Draft C, proposed fields) |
+| `claim` | put this runestone in one output (not output 0); add the companion-rune mint if you want it |
+| `token_output_index` | always `0`: the recipient output |
+| `min_lock_sats` | lower bound on the value of the lock output (condition 8) |
+| `min_tier` | lowest lock level accepted this block |
+| `expected_trials` | model estimate for the whole search at `min_tier` and `zeros` |
+
+The job describes the **next** block. If a wave ends before your transaction confirms, it is judged against the new values.
+
+## `/api/tx/`
+
+Proposed shape, filled with the values of PQGrind Labs' regtest mint `774046f9…b22b`:
+
+```
+{
+"txid": "774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b",
+"found": true,
+"confirmations": "",
+"mint": {"n": 1, "height": 203, "tier": 80, "wave": 1, "zeros": 0, "units": 1000},
+"reject": null,
+"reasons": [""],
+"vin": [{"outpoint": "8e5fbda2…7f4d:1", "value": 3168}],
+"vout": [{"n": 0, "value": 1000}, {"n": 1, "value": 0, "addr": "OP_RETURN"}]
+}
+```
+
+`reasons` in English with stable codes (`E02`…`E09`): `not yet available`. The reference build returns internal text that will be replaced.
+
+## Write endpoints
+
+The reference build also has `POST` endpoints for building market PSBTs and broadcasting. They are tools, not part of the protocol; their formats are described on [PSBT formats](https://docs.pqgrind.com/market/psbt-formats.html). A public deployment of them is `not yet available`.
+
+---
+
+Source: https://docs.pqgrind.com/client/
+
+# Official client
+
+**Note**
+
+The client, `pqgrind`, runs on regtest today. A public release is `not yet available`. Everything below is real output from PQGrind Labs' regtest record (Bitcoin Core 30.0, 80-bit locks, issuance Draft C, claim Format B).
+
+`pqgrind` is a small command-line miner and wallet. You install it, create a wallet and start mining. It funds a lock, searches for a valid mint, writes the claim, broadcasts the transaction and tracks your units. It follows this manual exactly: anything it does can also be done by hand with the steps in the [Minting Guide](https://docs.pqgrind.com/minting/before-you-start.html).
+
+| Command | What it does |
+|---|---|
+| `init` | create a wallet (keys stay on your machine) |
+| `status` | current wave, zeros needed, mints so far |
+| `mine` | fund a lock, search, build and broadcast a mint |
+| `balance` | PQSB and plain coins, per output |
+| `send`, `split` | move units with fixed input and output order (first-in first-out) |
+| `list`, `buy` | make or complete a PSBT listing ([PSBT formats](https://docs.pqgrind.com/market/psbt-formats.html)) |
+| `mints` | the indexer's view of all mints |
+| `faucet` | regtest only: mine blocks to this wallet |
+
+`--plain` turns off the animation and prints plain lines.
+
+## Create a wallet
+
+```
+`$ pqgrind init --network regtest --rpc-url "$RPC_URL" --rpc-cookie "$RPC_COOKIE" --level 80
+== PQGrind == wallet created · regtest · draft-c
+folder wallet-a
+node wallet pqgrind-d64c0972b5
+lock level 80-bit
+first address bcrt1qhgal3g93h098hpwuckryq2g50ldxpw66lj5j4a
+back up wallet.json: it holds the seed for coins and locks
+`
+```
+
+`wallet.json` holds the seed for both plain coins and locks. Back it up before mining.
+
+## Check the wave
+
+```
+`$ pqgrind status
+== PQGrind == regtest · claim format B
+height 202
+mints 0 / 164,850
+wave 1 (1–3,150)
+progress ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ 0/3,150
+txid needs 0 leading hex zero(s) (any txid)
+PQSB / mint 1,000
+issued 0 burned 0
+holders 0
+pending (yours) 0
+expected trials 3.71e+09
+`
+```
+
+## Mine
+
+```
+`$ pqgrind mine --confirm
+== PQGrind == miner
+searching: 184,537,496 trials solutions 1 last txid 774046f91296fec9…
+MINT #1 txid 774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b 1080 vB fee 2168 sat PQSB 1000 wave 1 · 184,537,496 trials · 1 lock solution(s) · · block 203 · valid
+`
+```
+
+`--confirm` waits until the mint is in a block and the indexer has judged it. This search was lucky; the expected number of trials in wave 1 is about 3.7 billion. Speed and time are shown as `<rate>` and `<time>`: they depend on hardware.
+
+A second wallet on the same chain was set up with shortened waves, so that wave 2 begins after one mint. Its status then asks for one leading zero and pays 500 PQSB per mint. Its next mint, `060b73e4…0ec6`, starts with `0`.
+
+## Balance and send
+
+```
+`$ pqgrind balance
+1,000 PQSB in 1 output(s)
+774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b:0 1,000 PQSB (1000 sat, 1 conf)
+plain coins: 504,999,996,526 sat in 101 output(s)
+
+$ pqgrind send bcrt1qyu486tk0neuk8l7cm7ajxfjx4897n6fxxhj8xr 400
+sent 400 PQSB → bcrt1qyu486tk0neuk8l7cm7ajxfjx4897n6fxxhj8xr
+txid f1687e48bc30542cbe3ae05ea3abb549b4f737cccbb91737c49bb7a277e978ef
+
+$ pqgrind balance
+600 PQSB in 1 output(s)
+f1687e48bc30542cbe3ae05ea3abb549b4f737cccbb91737c49bb7a277e978ef:0 600 PQSB (600 sat, 1 conf)
+plain coins: 504,999,996,046 sat in 101 output(s)
+`
+```
+
+`send` puts the unit output first, keeps 600 on output 0 for you and sends 400 on output 1 to the recipient ([Transfers](https://docs.pqgrind.com/wallet/transfers.html)).
+
+## The indexer's view
+
+```
+`$ pqgrind mints
+#1 h203 wave 1 1000 PQSB 774046f91296fec943ad… 2.01 sat/vB
+invariant (held + burned = issued): True
+`
+```
+
+The client checks after every block that units held plus units burned equal units issued.
+
+---
+
+Source: https://docs.pqgrind.com/minting/before-you-start.html
+
+# Before you start
+
+**Important**
+
+The public reference miner — the tool that creates a lock and searches for a nonce — is `not yet available`. This guide describes every step so that the surrounding work (node, indexer, funding, broadcast, checking) can be prepared and reviewed now. Steps that need the miner are marked.
+
+## You need
+
+| Item | Why | Status |
+|---|---|---|
+| Bitcoin Core ≥ 23.0, synced, with a wallet | funding, signing ordinary inputs, broadcasting | available |
+| `jq`, `curl` | reading indexer output | available |
+| An indexer URL in `$INDEXER` | current wave, leading zeros and claim bytes; checking results | public endpoint `not yet available` |
+| The reference miner | lock creation and nonce search | `not yet available` |
+| A GPU or a fast CPU | the search | see expected trials on [The lock](https://docs.pqgrind.com/concepts/the-lock.html) |
+
+## Decide these first, they cannot change later
+
+| Decision | Why it is fixed |
+|---|---|
+| Fee rate | the fee is part of the transaction the search runs on; changing it voids the result |
+| Recipient address (output 0) | same |
+| Change address and amount | same |
+| Lock value | at least `R` ([Constants](https://docs.pqgrind.com/reference/constants.html)) plus the fee; exactly that is simplest, with no change output |
+
+## Rules of thumb
+
+- **Use each lock for exactly one spend.** Never reuse a lock or its address.
+
+- **Fund the lock from unmarked coins.** If the funding input already carries units in its first `R` satoshis, the result is undefined until the overlap rule is frozen ([State transition](https://docs.pqgrind.com/protocol/state-transition.html#open-issue-pending-freeze)).
+
+- **Output 0 is the recipient.** Use a fresh address of a wallet you will manage with coin control ([Holding units](https://docs.pqgrind.com/wallet/holding-units.html)).
+
+- **Check the wave right before broadcasting.** A wave may have ended while you searched; a transaction judged against the next wave needs one more leading zero, so it confirms, pays its fee, and mints nothing.
+
+- **Practise on a test network first.** Everything below works on regtest or signet with the same commands.
+
+---
+
+Source: https://docs.pqgrind.com/minting/step-by-step.html
+
+# Mint step by step
+
+This page builds a mint by hand with Bitcoin Core's `bitcoin-cli`. The [official client](https://docs.pqgrind.com/client/index.html) does steps 2–7 in one command (`pqgrind mine`). Add `-regtest` or `-signet` while practising.
+
+**Note**
+
+**About the example values.** All example outputs are real. They come from PQGrind Labs' regtest record: Bitcoin Core 30.0 with default relay policy, an 80-bit lock, issuance Draft C and claim Format B. The example mint is `774046f9…b22b`, wave 1, 1,000 PQSB. A separate stand-alone tool for steps 2 and 4 is `not yet available`; until then, use the official client.
+
+## 1. Read the job
+
+```
+curl -s "$INDEXER/api/mintjob" | jq '{height, wave, zeros, units, min_tier, claim, token_output_index, min_lock_sats}'
+```
+
+Expected output (proposed shape for Draft C; issuance values from [Constants](https://docs.pqgrind.com/reference/constants.html)):
+
+```
+{
+"height": 321,
+"wave": "",
+"zeros": "",
+"units": "",
+"min_tier": 80,
+"claim": "6a5d087fd0a2cd92b4a013",
+"token_output_index": 0,
+"min_lock_sats": ""
+}
+```
+
+Write down `zeros`: your `txid` must start with that many hex `0`s. `min_tier` is 80 in every wave. `claim` must equal `6a5d087fd0a2cd92b4a013` (claim only) or the same runestone with a companion-rune mint appended ([Claim output](https://docs.pqgrind.com/protocol/claim-output.html#format-b-runestone-proposed)); if it differs, stop — the indexer and this manual disagree.
+
+## 2. Create a lock
+
+Create a fresh 80-bit lock (79 commitments, 9 positions, 4 pins) and note its P2WSH address. The lock's secrets let anyone spend it. Keep them offline until the spend confirms, then delete them.
+
+## 3. Build and sign the funding transaction (do not broadcast yet)
+
+Fund the lock with exactly `R` plus the mint's fee. The mint then needs no change output, and nothing is left over. A mint is about 1,080 vB, so at 2 sat/vB and `R = 1,000` the lock holds 1,000 + 2,168 = 3,168 sat.
+
+```
+LOCK_ADDR=bcrt1q... # from step 2
+bitcoin-cli -named walletcreatefundedpsbt \
+inputs='[]' outputs="[{\"$LOCK_ADDR\": 0.00003168}]" \
+options='{"fee_rate": 2}' | jq -r .psbt > fund.psbt
+bitcoin-cli walletprocesspsbt "$(cat fund.psbt)" | jq -r .psbt > fund.signed.psbt
+bitcoin-cli finalizepsbt "$(cat fund.signed.psbt)" | jq -r .hex > fund.hex
+bitcoin-cli decoderawtransaction "$(cat fund.hex)" | jq '{txid, vsize, vout: [.vout[] | {n, value, type: .scriptPubKey.type}]}'
+```
+
+Expected output (the funding transaction of the example mint):
+
+```
+{
+"txid": "8e5fbda2f5559d68bddf9a6ebe04a09df5f789137f6592075cc1d60c0fb97f4d",
+"vsize": 153,
+"vout": [
+{ "n": 0, "value": 49.99996526, "type": "witness_v0_keyhash" },
+{ "n": 1, "value": 0.00003168, "type": "witness_v0_scripthash" }
+]
+}
+```
+
+The lock output is the `witness_v0_scripthash` one paying `LOCK_ADDR` (`n = 1` here); output 0 is the wallet's change.
+
+Holding the funding transaction back keeps the lock address unseen until the search is done. Broadcasting it first is also fine; it only exposes an unspent P2WSH output.
+
+## 4. Search
+
+The search takes the funding outpoint (`8e5fbda2…7f4d:1`, 3,168 sat), the recipient address for output 0, the claim, the fee and the current `zeros`. It varies `sequence` and `locktime` until it finds a transaction that satisfies the lock **and** starts with the required number of hex zeros. Then it signs and writes the raw hex to `mint.hex`.
+
+The example mint took 184,537,496 trials. That was lucky: the expected number at 80 bits is about 3.7 billion. How long that takes depends on your hardware.
+
+## 5. Check before broadcasting
+
+```
+bitcoin-cli decoderawtransaction "$(cat mint.hex)" | jq '{txid, weight, vin0: .vin[0].txinwitness | length, vout: [.vout[] | {n, value, hex: .scriptPubKey.hex}]}'
+```
+
+Expected output (the example mint):
+
+```
+{
+"txid": "774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b",
+"weight": 4320,
+"vin0": 51,
+"vout": [
+{ "n": 0, "value": 0.00001000, "hex": "0014e88122e29a25971c8f66084da515095dbc9a0698" },
+{ "n": 1, "value": 0.00000000, "hex": "6a5d087fd0a2cd92b4a013" }
+]
+}
+```
+
+Check: 51 witness items; output 0 is yours and holds at least `R`; one output is exactly the claim. Then count the leading hex zeros of the `txid` and compare with `zeros` from a **fresh** `/api/mintjob`:
+
+```
+python3 -c "import sys; t=sys.argv[1]; print(len(t) - len(t.lstrip('0')))" \
+774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b
+```
+
+```
+`0
+`
+```
+
+Zero leading zeros: accepted in wave 1 only. For comparison, the lab's wave-2 mint `060b73e4617f70e1688da62e98ce4279a74336ad5fcb1add3539da81aa5f0ec6` gives `1`. The count must be at least the current `zeros`. If a wave ended while you searched, the mint confirms and is rejected (`E07`).
+
+## 6. Broadcast
+
+```
+bitcoin-cli submitpackage "[\"$(cat fund.hex)\", \"$(cat mint.hex)\"]"
+```
+
+Expected output (shape, abridged; `submitpackage` needs Bitcoin Core 28 or later outside regtest):
+
+```
+{ "package_msg": "success", "tx-results": { "…": { "txid": "8e5fbda2…7f4d" }, "…": { "txid": "774046f9…b22b" } } }
+```
+
+If the funding transaction is already confirmed, use `bitcoin-cli sendrawtransaction "$(cat mint.hex)"`, which prints the `txid`.
+
+Do **not** use replace-by-fee on the mint. Any change voids the search, and a second spend of the same lock would reveal more of it.
+
+## 7. Confirm
+
+```
+bitcoin-cli getrawtransaction 774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b 1 | jq .confirmations
+curl -s "$INDEXER/api/tx/774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b" | jq '{mint, reject}'
+```
+
+Expected output once mined (the second block is the proposed API shape, filled with the example mint's values: block 203, mint #1):
+
+```
+`1
+`
+```
+
+```
+{ "mint": { "n": 1, "height": 203, "wave": 1, "zeros": 0, "units": 1000 }, "reject": null }
+```
+
+If `reject` is set, see [Troubleshooting](https://docs.pqgrind.com/minting/troubleshooting.html).
+
+## 8. See the units
+
+```
+curl -s "$INDEXER/api/address/" | jq '{balance, utxos}'
+```
+
+Expected output (proposed shape, example values):
+
+```
+{ "balance": "1000", "utxos": [ { "outpoint": "774046f9…b22b:0", "value": 1000, "amount": "1000", "height": 203 } ] }
+```
+
+Now freeze that output in your wallet ([Holding units](https://docs.pqgrind.com/wallet/holding-units.html)) and delete the lock's secrets.
+
+---
+
+Source: https://docs.pqgrind.com/minting/fees.html
+
+# Fees and costs
+
+## Size
+
+| Transaction | Size | Source |
+|---|---|---|
+| Mint: lock spend with claim, no change | 1,080 vB (weight 4,319–4,320) | PQGrind Labs regtest mints, 80-bit, Format B |
+| Funding transaction (one input, one P2WSH output, change) | 153 vB | same |
+| Funding + mint | 1,233 vB | same |
+
+Every mint the lab recorded was 1,080 vB, valid or rejected. The paper gives an upper bound of 1,103 vB for its own layout and a cost of 2,537 sat at 2.3 sat/vB [P4 §8.2].
+
+## Fee
+
+```
+`fee ≈ r · (vB_fund + vB_mint) = r · 1,233 r in sat/vB
+`
+```
+
+| `r` (sat/vB) | Mint alone (1,080 vB) | Funding + mint (1,233 vB) |
+|---|---|---|
+| 1 | ≈ 1,080 sat | ≈ 1,233 sat |
+| 2 | ≈ 2,168 sat (measured) | ≈ 2,474 sat |
+| 5 | ≈ 5,400 sat | ≈ 6,165 sat |
+| 20 | ≈ 21,600 sat | ≈ 24,660 sat |
+
+Fund the lock with exactly `R` plus the mint's fee; the mint then needs no change output.
+
+The fee is fixed **before** the search ([Before you start](https://docs.pqgrind.com/minting/before-you-start.html)). If the market fee rate rises during the search, the transaction may wait. It cannot be bumped without searching again. Child-pays-for-parent works: spend output 0 to your own address, with the unit input first and a plain fee input after it.
+
+## Search cost
+
+Expected trials per mint are on [Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html). Converting trials to time depends on hardware; the paper's own timings are on [The lock](https://docs.pqgrind.com/concepts/the-lock.html).
+
+## What the rehearsal showed
+
+PQGrind Labs ran a multi-miner rehearsal on regtest with 10 or 20 miners and 10-second blocks. It used 64-bit locks: the search is easier, but size and fees are the same. Wave sizes were divided by 105, so wave 1 had 30 mints. Some runs capped blocks at about 10,000 vB to model full blocks.
+
+| Run | Miners | Blocks | Fee rates (sat/vB) | Average fee per valid mint | Rejected `E07` | Fees paid by rejected mints |
+|---|---|---|---|---|---|---|
+| Base | 10 | open | 1 – 8 | 4,271 sat | 3 | 9,756 sat |
+| Full blocks | 10 | capped | 1 – 8 | 5,821 sat | 94 | 314,360 sat |
+| Full blocks, 20 miners | 20 | capped | 1 – 8 | 7,825 sat | 128 | 924,652 sat |
+| Full blocks, fees ×5 | 10 | capped | 5 – 40 | 31,399 sat | 110 | 2,178,840 sat |
+| Full blocks, miners count the mempool | 10 | capped | 2 | 2,168 sat | 60 | 130,080 sat |
+
+What it means for a minter:
+
+- **`E07` is the rejection that happens in normal use.** When blocks are full, mints built for one wave confirm after the next wave has begun; they pay their fee and mint nothing. Other codes came only from hand-made transactions.
+
+- **Paying more does not avoid it.** Raising everyone's fee rate five times raised the fees lost on rejected mints about seven times, and the shares stayed about the same.
+
+- **Count the mempool before choosing your target.** Miners that counted pending claims and aimed at the next wave early lost 2 mints to `E07`; the others lost 54.
+
+- **Hold several coins.** A wallet with one coin hit the node's limit on chains of unconfirmed transactions at its 13th pending mint.
+
+## Block space
+
+All mints together occupy about `M_max × 1,233 vB` of block space; the value of `M_max` is on [Constants](https://docs.pqgrind.com/reference/constants.html).
+
+---
+
+Source: https://docs.pqgrind.com/minting/troubleshooting.html
+
+# Troubleshooting
+
+## The node rejects the transaction
+
+| Message (Bitcoin Core) | Likely cause | What to do |
+|---|---|---|
+| `mandatory-script-verify-flag-failed` | the witness does not satisfy the lock (wrong transaction bytes, edited after search) | rebuild from the miner's output; never edit |
+| `bad-txns-inputs-missingorspent` | funding not broadcast, or already spent | broadcast the funding first or use `submitpackage` |
+| `min relay fee not met` / `mempool min fee not met` | fee rate too low for current conditions | search again with a new lock and a higher rate |
+| `non-final` | `locktime` interpreted as a future time | the miner must keep `locktime` in the past (`≥ 500,000,000` and below current median time) |
+| `tx-size` or `bad-witness-nonstandard` | not expected for this script; report it | — |
+| `too-long-mempool-chain` | too many unconfirmed mints chained from one coin (the rehearsal hit it at the 13th) | fund locks from several coins, or wait for a confirmation |
+
+## The indexer reports a rejection
+
+Codes: [Error codes](https://docs.pqgrind.com/reference/error-codes.html).
+
+| Code | Typical cause | Fix for the next attempt |
+|---|---|---|
+| `E02` | input 0 is not the lock (inputs reordered by a wallet) | keep the lock as input 0 |
+| `E03` | lock level below 80, or a non-standard script | use an 80-bit (or 88-bit) lock from the reference miner |
+| `E04` | a witness item has the wrong size or hash type | use the reference miner's output unchanged |
+| `E05` | claim bytes wrong, or another runestone placed before it | exactly one runestone, bytes `6a5d087fd0a2cd92b4a013` (plus the optional companion mint) |
+| `E06` | claim target not 0, or output 0 is OP_RETURN | put the recipient at output 0 |
+| `E07` | the `txid` has fewer leading zeros than the wave asks — usually a wave ended before confirmation | nothing to recover; units were not created |
+| `E08` | lock funded with less than `R` sat | fund with at least `R` |
+| `E09` | all mints already issued | none |
+
+A rejected mint still confirmed and paid its fee. The lock is spent; do not reuse it.
+
+## The indexer shows nothing
+
+- Not confirmed yet: `confirmations` is 0.
+
+- Not a candidate: no runestone (output starting `6a5d`) with tag `127`, or input 0 is not P2WSH. Such transactions are ignored without a record.
+
+- The indexer is behind: compare `height` and `node_height` in `/api/status`; check `indexer_error`.
+
+---
+
+Source: https://docs.pqgrind.com/wallet/holding-units.html
+
+# Holding units
+
+Units are satoshis. A wallet that does not know which satoshis are marked will treat them as ordinary coins: it may spend them as fee, merge them into change, or move them in front of other coins. Every such accident is final.
+
+**Warning**
+
+A wallet that recognises and protects unit-carrying outputs is `not yet available`. Until then, protect them by hand as below.
+
+## Do
+
+- **Keep units in a separate wallet or address** used for nothing else.
+
+- **Freeze unit-carrying outputs** so automatic coin selection never picks them:
+
+`bash
+bitcoin-cli lockunspent false '[{"txid":"774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b","vout":0}]'
+bitcoin-cli listlockunspent`
+
+Expected output of the second command:
+
+`json
+[ { "txid": "774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b", "vout": 0 } ]`
+
+Locks set this way are lost on restart unless `persistent=true` is passed (`lockunspent false '[…]' true`).
+
+- **Check before every spend** which outputs carry units:
+
+`bash
+curl -s "$INDEXER/api/address/<your address>" | jq '.utxos'`
+
+- **Build transfers explicitly** with fixed input and output order ([Transfers and splits](https://docs.pqgrind.com/wallet/transfers.html)).
+
+## If the output also holds companion runes
+
+Runes-aware wallets and markets treat the output as a rune output and move it whole. Split it first (PQSB units in one output, companion runes in another via a Runes edict) — see [Companion rune](https://docs.pqgrind.com/concepts/companion-rune.html#hazards-for-holders).
+
+## Do not
+
+- Do not use "send max", "consolidate", "sweep" or fee-bumping on a wallet holding units.
+
+- Do not let a wallet choose inputs for a transaction that spends a unit-carrying output.
+
+- Do not send units to an address whose wallet you do not control with coin control.
+
+- Do not send funds to a spent lock's address.
+
+## Checking a balance
+
+```
+curl -s "$INDEXER/api/address/" | jq '{balance, outputs: [.utxos[] | {outpoint, value, amount}]}'
+```
+
+`amount` is units on that output; `value` is its satoshis. `amount ≤ value` always.
+
+---
+
+Source: https://docs.pqgrind.com/wallet/transfers.html
+
+# Transfers and splits
+
+There is no transfer message. A transfer is a Bitcoin transaction whose inputs and outputs are ordered so that marked satoshis land where you want them ([Units ride on satoshis](https://docs.pqgrind.com/concepts/units.html)).
+
+## Template
+
+```
+`inputs [ unit output(s) ………… ][ fee-paying input(s) ]
+outputs [ recipient(s) in order ][ your change ]
+`
+```
+
+Unit inputs **first**, fee inputs **after**. Then the marked ranges sit at the start of the line and fill the first outputs in order.
+
+## Example: split 1,000 units into 600 + 400
+
+Starting point: output `774046f9…b22b:0`, value 1,000 sat, marked `[0, 1,000)`; a plain coin of 50,000 sat to pay the fee.
+
+```
+`inputs in0 774046f9…b22b:0 1,000 sat marked [0, 1,000)
+in1 50,000 sat
+outputs out0 → A 600 sat → gets [0, 600)
+out1 → B 400 sat → gets [0, 400)
+out2 → change 49,520 sat (fee 480 sat ≈ 2 sat/vB × ≈ 240 vB)
+`
+```
+
+Commands:
+
+```
+bitcoin-cli createpsbt \
+'[{"txid":"774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b","vout":0},
+{"txid":"","vout":}]' \
+'[{"":0.00000600},{"":0.00000400},{"":0.00049520}]' > xfer.psbt
+bitcoin-cli walletprocesspsbt "$(cat xfer.psbt)" | jq -r .psbt > xfer.signed.psbt
+bitcoin-cli finalizepsbt "$(cat xfer.signed.psbt)" | jq -r .hex > xfer.hex
+bitcoin-cli decoderawtransaction "$(cat xfer.hex)" | jq '[.vin[] | .txid + ":" + (.vout|tostring)], [.vout[] | .value]'
+```
+
+Expected output — confirm the order before broadcasting:
+
+```
+[ "774046f9…b22b:0", ":" ]
+[ 0.00000600, 0.00000400, 0.00049520 ]
+```
+
+```
+bitcoin-cli sendrawtransaction "$(cat xfer.hex)"
+```
+
+PQGrind Labs made this split on regtest with the official client (`pqgrind send … 400`): transaction `f1687e48bc30542cbe3ae05ea3abb549b4f737cccbb91737c49bb7a277e978ef` left 600 units on its output 0 and 400 on output 1.
+
+`createpsbt` keeps the order you give. `walletcreatefundedpsbt` may add inputs and move change; if you use it, check the decoded order again.
+
+## Rules
+
+| Rule | Reason |
+|---|---|
+| Every output ≥ dust: 294 sat (P2WPKH), 330 sat (P2TR) | Bitcoin relay policy |
+| An output gets units only up to its own value | the cut is by satoshis |
+| Total output value ≥ total marked satoshis that should survive | anything beyond the last output is fee and is burned |
+| Put no runestone with tag `127` in transfers | not needed; it makes the transaction a mint candidate and a rejection record |
+
+## Sending all units of an output
+
+Same template with one recipient of value ≥ the units, e.g. `[out0 → B 1,000 sat][out1 change]`.
+
+## Burning on purpose
+
+Put the marked satoshis into an OP_RETURN output of matching value, or leave them unassigned so they fall into the fee. Both count as burned.
+
+---
+
+Source: https://docs.pqgrind.com/market/psbt-formats.html
+
+# PSBT formats
+
+Trades are atomic Bitcoin transactions assembled from partially signed parts. No escrow, no custodian. The formats below are those used by the reference tools on the test network; a public order book is `not yet available`.
+
+## Listing (seller)
+
+A listing is a PSBT with **one input and one output**, signed by the seller with `SIGHASH_SINGLE | ANYONECANPAY` (`0x83`).
+
+```
+`input 0 the unit-carrying output being sold seller signs with 0x83
+output 0 price in sat → seller's own script (price ≥ 330 sat)
+`
+```
+
+`0x83` commits to input 0 and output 0 only. Anyone can add inputs and outputs around them, as long as the seller's input and the payment output keep the **same index**.
+
+Seller steps:
+
+- Build the PSBT (the reference tool's `POST /api/psbt/list` returns it).
+
+- Sign in a wallet that supports non-default sighash types; confirm the type is `SINGLE|ANYONECANPAY`.
+
+- Publish the signed PSBT. The listing stays valid until the seller spends that output.
+
+Cancel: spend the listed output to yourself (an ordinary transfer). The old signature becomes useless.
+
+## Purchase (buyer)
+
+The buyer adds two padding inputs in front, so each seller input lands at index ≥ 2 next to its payment output, and the units land in one output for the buyer.
+
+```
+`inputs outputs
+0 buyer pad 1 (plain) 0 pad 1 + pad 2 → buyer (returns the padding)
+1 buyer pad 2 (plain) 1 Σ seller values → buyer ← all purchased units
+2 seller 1's output (signed 0x83) 2 price 1 → seller 1
+… seller i's output (signed 0x83) … price i → seller i (index matches its input)
+n buyer funding (plain) n buyer change (if ≥ 330 sat)
+`
+```
+
+Why it works (first-in first-out):
+
+- Pads fill the line `[0, pad1 + pad2)`, exactly output 0. They must be unmarked.
+
+- Seller outputs follow and fill exactly output 1, whose value equals their sum. All marked satoshis end in output 1.
+
+- Payments and change are paid from the funding inputs, which come last.
+
+Buyer requirements: at least three plain outputs (two pads and one payment). Fee estimate used by the reference tool: `r × (11 + 68·inputs + 31·outputs + 10)` vB.
+
+## Signing variants
+
+Wallets differ on the PSBT field `PSBT_IN_SIGHASH_TYPE` for the seller's input:
+
+| Variant | Seller input carries the `0x83` sighash field | Needed by |
+|---|---|---|
+| A | yes | wallets that verify existing partial signatures against the field |
+| B | no (the signature's last byte is already `0x83`) | wallets that would otherwise apply the field to their own inputs or reject the mismatch |
+
+The buyer signs only its own inputs, with `SIGHASH_ALL`. Both variants produce the same final transaction.
+
+## Checks a buyer must make
+
+- The seller's input currently carries the advertised units (`/api/utxo/<outpoint>`), with enough confirmations.
+
+- The seller's signature type is `0x83`.
+
+- Output 1 value equals the sum of seller input values.
+
+- Pads and funding inputs are unmarked.
+
+## Outputs that also hold companion runes
+
+A listed output that also carries companion runes transfers them to the buyer too. Sellers should split first; buyers should check `/api/utxo/<outpoint>` and a Runes explorer for both assets.
+
+## Risks
+
+- **Stale listings**: if the seller moves the output, the purchase fails at broadcast; nothing is lost but time.
+
+- **Races**: two buyers may complete the same listing; one transaction confirms, the other becomes invalid.
+
+- **Fee**: the buyer pays all fees.
+
+---
+
+Source: https://docs.pqgrind.com/reference/constants.html
+
+# Constants and difficulty (pending freeze)
+
+**Important**
+
+**Pending freeze.** Every number on this page may change before the start height is announced. This is the **only** page that states issuance numbers; every other page refers here by symbol. Three internal drafts exist. Draft C is the current proposal; none is frozen.
+
+## Fixed by the construction (not issuance; will not change)
+
+| Symbol | Value | Source |
+|---|---|---|
+| `N`, `h`, `c` | 79, 9, 4 | [P4 Table 1] |
+| `D_ℓ` at 80-bit | 56, 59 × 8 | [P4 Table 1] |
+| `D_ℓ` at 88-bit | 55, 59 × 8 | [P4 Table 1] |
+| Script size | 1,985 bytes, 201 counted opcodes | [P4]; every PQGrind Labs regtest mint |
+| Accepted levels | 80, 88 | this protocol |
+| `ONE` | 2^16 | this protocol |
+| Claim script | Format B (runestone, proposed): `6a5d087fd0a2cd92b4a013`; Format A (test network): `6a0b50515342024d5051534200` | this protocol (choice pending freeze) |
+| Protocol name | PQGrind | — |
+| Ticker | `PQSB` | — |
+
+## Issuance, Draft C (current proposal): leading-zero waves — pending freeze
+
+The issuance follows the shape of Bitcoin's: **each wave asks for one more leading zero in the transaction ID and pays half as many units per mint.** After wave 5 the halving continues on its own, so the tail stays open while becoming harder each wave.
+
+### The rule
+
+```
+`END[1..4] = 3,150 · 17,850 · 38,850 · 64,050 end of waves 1–4 (cumulative mints)
+END[n] = END[n−1] + 16,800 for n ≥ 5
+wave(m) = smallest n ≥ 1 with m > zeros(m) integer halving, as in Bitcoin
+txid rule = int(txid, display order)
+
+- `zeros` is read once per block, from `m(h)` = valid mints in earlier blocks (as on [Difficulty](https://docs.pqgrind.com/concepts/difficulty.html#when-it-is-read)).
+
+- `R` is taken from the mint's own number (`m(h)` plus valid mints earlier in the same block), so the total is exact.
+
+- The `txid` rule replaces the score threshold. It equals `score_fp ≥ ONE · 16^zeros` at 80 bits except at the single value `txid = 16^(64 − zeros)`, which Draft C rejects.
+
+### Waves
+
+| Wave | Mints | Count | Units per mint | Units in wave | Share of 21,000,000 | `txid` starts with |
+|---|---|---|---|---|---|---|
+| 1 | 1 – 3,150 | 3,150 | 1,000 | 3,150,000 | 15.0 % | anything |
+| 2 | 3,151 – 17,850 | 14,700 | 500 | 7,350,000 | 35.0 % | `0` |
+| 3 | 17,851 – 38,850 | 21,000 | 250 | 5,250,000 | 25.0 % | `00` |
+| 4 | 38,851 – 64,050 | 25,200 | 125 | 3,150,000 | 15.0 % | `000` |
+| 5 | 64,051 – 80,850 | 16,800 | 62 | 1,041,600 | 4.96 % | `0000` |
+| 6 | 80,851 – 97,650 | 16,800 | 31 | 520,800 | 2.48 % | `00000` |
+| 7 | 97,651 – 114,450 | 16,800 | 15 | 252,000 | 1.20 % | `000000` |
+| 8 | 114,451 – 131,250 | 16,800 | 7 | 117,600 | 0.56 % | `0000000` |
+| 9 | 131,251 – 148,050 | 16,800 | 3 | 50,400 | 0.24 % | `00000000` |
+| 10 | 148,051 – 164,850 | 16,800 | 1 | 16,800 | 0.08 % | `000000000` |
+| | **total** | **164,850** | | **20,899,200** | 99.5 % | |
+
+As in Bitcoin, integer halving makes the final total fall just below the round number (Bitcoin: 20,999,999.9769 of 21,000,000).
+
+### Draft C, expected work (model, not measurement)
+
+From the paper's Table 1 timings at 80 bits (RTX 5090 0.9 s, Apple M3 72 s); each leading zero multiplies the work by 16.
+
+| Wave | Trials per mint | Per mint, RTX 5090 | Per mint, M3 | Whole wave, RTX 5090 | Block space (≈ 1,114 vB per mint) |
+|---|---|---|---|---|---|
+| 1 | 2^31.79 | ≈ 0.9 s | ≈ 72 s | ≈ 0.8 h | ≈ 3.5 M vB |
+| 2 | 2^35.79 | ≈ 14 s | ≈ 19 min | ≈ 59 h | ≈ 16.4 M vB |
+| 3 | 2^39.79 | ≈ 3.8 min | ≈ 5.1 h | ≈ 56 card-days | ≈ 23.4 M vB |
+| 4 | 2^43.79 | ≈ 61 min | ≈ 3.4 days | ≈ 2.9 card-years | ≈ 28.1 M vB |
+| 5 | 2^47.79 | ≈ 16 h | ≈ 55 days | ≈ 31 card-years | ≈ 18.7 M vB |
+| 6 | 2^51.79 | ≈ 11 days | ≈ 2.4 years | ≈ 500 card-years | ≈ 18.7 M vB |
+| 7 | 2^55.79 | ≈ 175 days | ≈ 38 years | ≈ 8,000 card-years | ≈ 18.7 M vB |
+| 8 – 10 | ×16 per wave | ≈ 7.7 years and up | — | — | — |
+
+In practice waves 1–6 can be completed; wave 7 yields occasional mints; waves 8–10 stay open on paper only.
+
+### Comparison with Bitcoin
+
+| | Bitcoin | Draft C |
+|---|---|---|
+| Payout | block subsidy halves every 210,000 blocks | units per mint halve every wave |
+| First period | 2009–2012, 50 % of supply | waves 1 + 2, 50 % |
+| Second period | 2012–2016, 25 % | wave 3, 25 % |
+| Later periods | 12.5 %, 6.25 %, … | wave 4, 15 %; wave 5 onward halves from 5 % |
+| Difficulty | retargeted every 2,016 blocks to keep ≈ 10 minutes; leading zeros grew from 8 to ≈ 19–20 hex digits | fixed per wave: one more leading hex zero each wave |
+| Period length | fixed in blocks (≈ 4 years) | ends when the wave's mints are done |
+| End | subsidy reaches 0 after 33 halvings | `R` reaches 0 after wave 10 |
+
+## Issuance, earlier drafts A and B
+
+| Symbol | Meaning | Draft A (three waves) | Draft B (Bitcoin-style) |
+|---|---|---|---|
+| `H_start` | first height examined | not set | not set |
+| `R` | units per mint | 1,000 | 1,000, halving every 105,000 mints |
+| `M_max` | number of mints | 21,000 | until the halving schedule runs out |
+| Supply | | 21,000,000 | 210,000,000 (limit just below, as in Bitcoin) |
+| Schedule | | `W` below | retarget every 2,016 mints toward 2,016 blocks; factor clamped to [¼, 4]; if a period exceeds 8,064 blocks, divide by 4 |
+| `D` at start | | 1 | 1 |
+| Ledger model | | units follow satoshis ([State transition](https://docs.pqgrind.com/protocol/state-transition.html)) | balances by address with a 19-byte transfer claim — **not** re-specified for this manual |
+
+### Draft A schedule `W`
+
+`difficulty_for(m)` = multiplier of the first row with `m < end`; `m` = valid mints in earlier blocks.
+
+| Wave | Mints | Count | Share of supply | `D` | Minimum level |
+|---|---|---|---|---|---|
+| 1 | 1 – 12,000 | 12,000 | 57.1 % | 1 | 80 |
+| 2 | 12,001 – 18,000 | 6,000 | 28.6 % | 32 | 80 |
+| 3 | 18,001 – 21,000 | 3,000 | 14.3 % | 1,024 | 88 |
+
+### Draft A, expected work (model, not measurement)
+
+From the paper's Table 1 timings (RTX 5090: 0.9 s at 80-bit, 3.9 min at 88-bit; Apple M3: 72 s and 5.1 h) multiplied by the layer-2 factor:
+
+| Wave | Trials per mint | Per mint, RTX 5090 | Per mint, M3 | Whole wave, RTX 5090-hours |
+|---|---|---|---|---|
+| 1 | 2^31.79 | ≈ 0.9 s | ≈ 72 s | ≈ 3 |
+| 2 | 2^36.79 | ≈ 29 s | ≈ 38 min | ≈ 48 |
+| 3 | 2^41.79 | ≈ 15.6 min | ≈ 20.4 h | ≈ 780 |
+
+**Observation.** Wave 1 issues 57 % of supply at about one GPU-second per mint (≈ 3 GPU-hours for the whole wave). At that cost the binding constraints are block space, fee bidding and tooling, not search. Whoever is ready at `H_start` with scripts and fee budget can take most of wave 1 within a few blocks — including the developers.
+
+### Draft B notes
+
+- Earlier internal version; its retarget simulation predates the lock with pins and the satoshi-based ledger.
+
+- Retarget counts mints, not blocks, so a period ends only when 2,016 mints have happened; the 8,064-block fallback prevents a permanent stall.
+
+## Companion rune — pending freeze
+
+Applies only if claim Format B is chosen. See [Companion rune](https://docs.pqgrind.com/concepts/companion-rune.html).
+
+| Item | Proposal | Notes |
+|---|---|---|
+| Name | not chosen | must be unlocked at the etching height; avoid any term linked to an identity |
+| Premine | 0 | no allocation |
+| Mint terms | open; `amount` per mint and `cap` not chosen | anyone can mint while open, PQSB or not |
+| Mint window | `HeightStart ≤ H_start`; end not chosen | |
+| Divisibility, symbol | not chosen | |
+| Rune id | known only after etching | goes into every Format B claim as tag 20 |
+
+## Other items pending freeze
+
+| Item | Current state | Where used |
+|---|---|---|
+| Claim format: B (runestone, tag 127) or A (direct push) | B proposed | [Claim output](https://docs.pqgrind.com/protocol/claim-output.html) |
+| Runes tag `127` stays unassigned | Runes says unused tags may be assigned later | [Claim output](https://docs.pqgrind.com/protocol/claim-output.html#runes-rules-this-relies-on) |
+| Overlap rule when input 0 already carries units in `[0, R)` | unspecified (ranges merge) | [State transition](https://docs.pqgrind.com/protocol/state-transition.html) |
+| Mints past a wave's end in the same block keep the old zeros (up to 32 in one block in the rehearsal) | kept for now; alternative: judge each mint by its own number | [Difficulty](https://docs.pqgrind.com/concepts/difficulty.html), [Roadmap](https://docs.pqgrind.com/introduction/roadmap.html) |
+| Reporting depth ("final after n confirmations") | none | [Reorganizations](https://docs.pqgrind.com/protocol/reorganizations.html) |
+| State-digest format | proposal only | [State digest](https://docs.pqgrind.com/indexer/state-digest.html) |
+| `txid` byte-order sentence | display order, big-endian | [Overview](https://docs.pqgrind.com/protocol/index.html) |
+| API `txid_target` off by one | shows bound − 1 | [Score](https://docs.pqgrind.com/protocol/score.html#implementation-note) |
+| Test-vector file and its hash | not published | [Test vectors](https://docs.pqgrind.com/reference/test-vectors.html) |
+| Rejection codes `E02`–`E09` | proposed | [Error codes](https://docs.pqgrind.com/reference/error-codes.html) |
+
+---
+
+Source: https://docs.pqgrind.com/reference/byte-layouts.html
+
+# Byte layouts
+
+## Claim output
+
+```
+`6a 0b 50515342 02 4d 50515342 00
+│ │ │ │ │ │ └ target output index
+│ │ │ │ │ └ ticker "PQSB"
+│ │ │ │ └ "M" = mint
+│ │ │ └ version
+│ │ └ magic "PQSB"
+│ └ push 11
+└ OP_RETURN
+`
+```
+
+## Lock script
+
+Total 1,985 bytes:
+
+```
+`offset length content
+0 1,659 79 × ( 14 ‖ C_i ) commitments, 20 bytes each
+1,659 291 fixed body (below), one byte depends on the level
+1,950 35 21 ‖ owner public key (33 bytes) ‖ ac OP_CHECKSIG
+`
+```
+
+Fixed body, hex, with `<D1>` = `38` (80-bit) or `37` (88-bit):
+
+```
+`014f797a015179a988014e7a7a01527aa6880151797a015379a98801507a51937a01547aa688
+0153797a015579a98801527a52937a01567aa6880155797a015779a98801547a53937a01587a
+a68801577a7a015879a988015a7a7a015b79a988015d7a7a015e79a98801607a7a016179a988
+01637a7a016479a988
+6d × 33
+785379ad537982018878adabadad
+785379ad537982013b8878adabadad × 8
+`
+```
+
+Reading the first group: `01 4f` push 79, `79` PICK, `7a` ROLL, `01 51` push 81, `79` PICK, `a9` HASH160, `88` EQUALVERIFY, `01 4e` push 78, `7a 7a` ROLL ROLL, `01 52` push 82, `7a` ROLL, `a6` SHA256, `88` EQUALVERIFY. Positions 1–3 insert `5n 93` (OP_n ADD). Each verification group is `78 53 79 ad 53 79 82 01 <D_ℓ> 88 78 ad ab ad ad` = OVER 3 PICK CHECKSIGVERIFY 3 PICK SIZE push(D_ℓ) EQUALVERIFY OVER CHECKSIGVERIFY CODESEPARATOR CHECKSIGVERIFY CHECKSIGVERIFY.
+
+Counted opcodes: `10 + 3·11 + 5·5 + 33 + 9·11 + 1 = 201`.
+
+Source: reconstructed from Espresso's mainnet spend `fa160ab0659890d7d6945f63fd84448b074f1592d476b4fed931254778cd57b4` (block 978,542) and checked byte for byte against it; the body above was dumped from a test-network lock and differs from the mainnet one only in `<D1>`.
+
+## Witness
+
+```
+`item size (80-bit) content
+0 71–73 owner signature, hash type 01
+1–5 59, 33, 60, 33, ≤1 position 8: T, A, Σ, B, j
+6–10 … position 7
+11–15 … position 6
+16–20 … position 5
+21–25 … position 4
+26–31 32, 59, 33, 60, 33, ≤1 position 3: tag, T, A, Σ, B, j
+32–37 … position 2
+38–43 … position 1
+44–49 32, 56, 33, 60, 33, ≤1 position 0 (T is 55 at 88-bit)
+50 1,985 lock script
+`
+```
+
+Item sizes of a real 80-bit spend (A real mint): `[72, (59,33,60,33,1)×5, (32,59,33,60,33,1)×3, 32,56,33,60,33,1, 1985]`. At 88 bits the position-0 `T` is 55 bytes instead of 56.
+
+## Short signature `T` and opening `Σ`
+
+```
+`30 L 02 15 3b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63 02 sl s… 01
+└ r = x(½G), 21 bytes └ s └ SIGHASH_ALL
+`
+```
+
+`T` length `D_ℓ` fixes `sl`; openings are 60 bytes in all observed spends.
+
+## A real mint
+
+PQGrind Labs regtest mint `774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b`: 80-bit lock, Draft C wave 1, claim Format B, block 203. Size 4,014 B, weight 4,320, 1,080 vB.
+
+```
+`02000000 version
+0001 segwit marker, flag
+01 inputs
+4d7fb90f0cd6c15c0792657f1389f7f59da004be6e9adfbd689d55f5a2bd5f8e prev txid (internal order)
+01000000 prev vout 1
+00 scriptSig empty
+00000080 sequence 0x80000000 (nonce)
+02 outputs
+e803000000000000 16 0014e88122e29a25971c8f66084da515095dbc9a0698 1,000 sat → units
+0000000000000000 0b 6a5d087fd0a2cd92b4a013 claim (runestone)
+33 51 witness items
+48 3045…01 3b 3038…01 21 … 3c 3039…01 21 … 01 2e … fdc107 …ac
+5e281528 locktime 672,475,230 (nonce)
+`
+```
+
+Input value 3,168 sat (`R` + fee), fee 2,168 sat (2.01 sat/vB). No change output. Witness item sizes: `[72, (59,33,60,33,1)×5, (32,59,33,60,33,1)×3, 32,56,33,60,33,1, 1985]`.
+
+---
+
+Source: https://docs.pqgrind.com/reference/error-codes.html
+
+# Error codes
+
+**Warning**
+
+Codes are a proposal (**pending freeze**). Returning them from the API is `not yet available`; the reference build returns free text.
+
+| Code | Condition ([Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html)) | Message |
+|---|---|---|
+| — | not a candidate | (no record) |
+| `E01` | 1 | reserved: below `H_start` (such blocks are skipped, so never emitted) |
+| `E02` | 2 | `input 0 is not a P2WSH spend of the given script` |
+| `E03` | 3 | `script is not the lock template at an accepted level ≥ min level` |
+| `E04` | 4 | `witness shape: <item> at position <p>` (count, owner hash type, T, Σ, key, index, tag) |
+| `E05` | 5 | `no PQSB mint claim in the first PQSB output` |
+| `E06` | 6 | `claim target is not output 0, or output 0 is OP_RETURN` |
+| `E07` | 7 | `txid has <z> leading zeros, wave <n> needs <n − 1>` (Draft C; earlier drafts: `score <s> below difficulty <D>`) |
+| `E08` | 8 | `lock value <v> sat below R` |
+| `E09` | 9 | `mint limit reached` |
+
+## Format in API responses (proposed)
+
+```
+{
+"txid": "…",
+"height": 255,
+"valid": false,
+"code": "E07",
+"level": 80,
+"checks": [
+{"n": 2, "ok": true},
+{"n": 3, "ok": true, "level": 80},
+{"n": 4, "ok": true},
+{"n": 5, "ok": true},
+{"n": 6, "ok": true},
+{"n": 7, "ok": false, "score_fp": 1310720, "need_fp": 2097152}
+]
+}
+```
+
+`checks` stops at the first failure. `score_fp` and `need_fp` are the exact integers.
+
+---
+
+Source: https://docs.pqgrind.com/reference/test-vectors.html
+
+# Test vectors
+
+**Warning**
+
+A machine-readable vector file with a published hash is `not yet available`. The vectors below are exact and can be checked by hand now.
+
+## Score (earlier drafts)
+
+`score_fp(β, txid) = floor(2^16 · 256^k · 2^256 / max(1, txid))`, `k = 0` for 80-bit, `1` for 88-bit.
+
+| # | `txid` (integer or hex) | `k` | `score_fp` | `/ONE` | `D = 1` | `D = 32` | `D = 1,024` |
+|---|---|---|---|---|---|---|---|
+| S1 | `03b4ed472bd5a7b80120409beab9d2e80976c33355b023cf43e56b632f1d834f` | 0 | 4,526,130 | 69.0633 | pass | pass | fail |
+| S2 | `fa160ab0659890d7d6945f63fd84448b074f1592d476b4fed931254778cd57b4` | 1 | 17,173,954 | 262.0537 | pass | pass | fail |
+| S3 | `2^251` | 0 | 2,097,152 | 32 | pass | **pass** | fail |
+| S4 | `2^251 + 1` | 0 | 2,097,151 | 31.99998 | pass | **fail** | fail |
+| S5 | `2^254` | 1 | 67,108,864 | 1,024 | pass | pass | **pass** |
+| S6 | `2^254 + 1` | 1 | 67,108,863 | 1,023.99998 | pass | pass | **fail** |
+| S7 | `2^256 − 1` | 0 | 65,536 | 1 | pass | fail | fail |
+| S8 | `0` | 0 | `2^272` (via `max(1, txid)`) | — | pass | pass | pass |
+
+S2 uses the transaction ID of a real 88-bit spend only as a number; that transaction has no claim and is not a mint. S5–S6 assume an 88-bit lock; at 80 bits `D = 1,024` is not allowed.
+
+Check one yourself:
+
+```
+python3 -c "print((2**16 * 256**0 * 2**256) // (2**251 + 1))"
+```
+
+```
+`2097151
+`
+```
+
+## Leading zeros (Draft C)
+
+Rule: `int(txid) < 16^(64 − zeros)`, `txid` read in display order. Pending freeze, like all of Draft C ([Constants](https://docs.pqgrind.com/reference/constants.html)).
+
+| # | `txid` | `zeros` | Result |
+|---|---|---|---|
+| Z1 | `060b73e4617f70e1688da62e98ce4279a74336ad5fcb1add3539da81aa5f0ec6` | 1 | pass |
+| Z2 | same as Z1 | 2 | fail |
+| Z3 | `0fff…ff` (64 digits) | 1 | pass |
+| Z4 | `1000…00` (64 digits) | 1 | fail |
+| Z5 | `00ff…ff` | 2 | pass |
+| Z6 | `0100…00` | 2 | fail |
+| Z7 | any | 0 | pass |
+
+Z1 is the lab's real wave-2 mint below. Z2 is the same `txid` judged with `zeros = 2`.
+
+## Wave and units (Draft C)
+
+`m` = valid mints before this one (earlier blocks plus earlier in the same block). `zeros` is read once per block from `m(h)`; `R` from the mint's own `m`.
+
+| # | `m` | wave | `zeros` | `R` |
+|---|---|---|---|---|
+| W1 | 0 | 1 | 0 | 1,000 |
+| W2 | 3,149 | 1 | 0 | 1,000 |
+| W3 | 3,150 | 2 | 1 | 500 |
+| W4 | 17,849 | 2 | 1 | 500 |
+| W5 | 17,850 | 3 | 2 | 250 |
+| W6 | 64,049 | 4 | 3 | 125 |
+| W7 | 64,050 | 5 | 4 | 62 |
+| W8 | 164,849 | 10 | 9 | 1 |
+| W9 | 164,850 | — | — | rejected `E09` |
+
+**W10, a block on the boundary.** `m(h) = 3,149`, two valid candidates in the block. Both are judged with `zeros = 0` (wave 1 at the start of the block). The first gets `R = 1,000` (`m = 3,149`), the second `R = 500` (`m = 3,150`).
+
+Summing `R` over `m = 0 … 164,849` gives 20,899,200.
+
+```
+python3 -c "
+E=[3150,17850,38850,64050]+[64050+16800*i for i in range(1,7)]
+print(sum(1000>>next(n for n,e in enumerate(E) if mT2 is T1 with the inputs swapped: the marked range sits at line offset `[50,000, 51,000)`, only its first 520 satoshis fall inside output 2, and the rest falls into the fee. Unit inputs must come first.
+
+## Real mints and rejections (PQGrind Labs regtest)
+
+Recorded on a fresh regtest node, Bitcoin Core 30.0 with default relay policy, 80-bit locks, claim Format B. Every transaction below confirmed in a block. Each mint transaction is 1,080 vB with 51 witness items.
+
+| # | `txid` | Rules | Expected | Why |
+|---|---|---|---|---|
+| L1 | `774046f91296fec943ad2b570b60f96a59de20a352d8d9b32da1c04c422cb22b` | Draft C as written, wave 1 | valid, mint 1, 1,000 units on output 0 | 0 zeros needed, 0 present |
+| L2 | `060b73e4617f70e1688da62e98ce4279a74336ad5fcb1add3539da81aa5f0ec6` | Draft C, waves shortened | valid, mint 2, 500 units on output 0 | wave 2: 1 zero needed, 1 present |
+| L3 | `97b7400d4f760a0f9a6f9c0b84685597dda39423b7e64f88f564ec2211bbde1b` | same | `E05` | claim `6a5d087fd0a2cd92b48015`: operation byte `T`, not `M` |
+| L4 | `54e94c79b5f1d7e6c86d99a442372d8ce5e68c534dc699965c24c0507f716609` | same | `E06` | runestone at output 0, units output at 1 |
+| L5 | `6420e2a0ebe0a426016a44db105b458d89d0cf0c7c17b741b1aa72232ba4a226` | same | `E07` | wave 2 needs 1 leading zero; none present |
+| L6 | `085b885a1c2406e24b662ee04b8135c5f2e08e13071a51c88261b84760d824fb` | same | `E08` | lock held 439 sat, less than `R = 500` (relayed at 0.1 sat/vB) |
+
+"Waves shortened" means the Draft C rules with wave ends 1, 3, 5, 7, then +2, so that wave 2 is reachable on regtest. Zeros and units per mint follow Draft C. L3–L6 carried no units on their inputs, so nothing was burned.
+
+Final state after L1–L6 (height 209): 2 valid mints, 0 burned, rejections `E05`, `E06`, `E07`, `E08`.
+
+---
+
+Source: https://docs.pqgrind.com/reference/glossary.html
+
+# Glossary
+
+Terms from the paper keep the paper's meaning [P4].
+
+| Term | Meaning |
+|---|---|
+| **candidate** | a confirmed transaction whose first runestone (output starting `6a5d`) carries tag `127` and whose input 0 spends a P2WSH output; judged for validity |
+| **claim** | the runestone `6a5d087fd0a2cd92b4a013` (Format B, proposed), optionally with a companion-rune mint; on the test network the 13-byte OP_RETURN `6a0b50515342024d5051534200` (Format A) |
+| **commitment** | a 20-byte HASH160 value pushed by the lock script; one per prepared signature |
+| **difficulty** | fixed per block. Draft C: the number of leading hex zeros the `txid` needs (`zeros`). Earlier drafts: a positive integer `D` setting the minimum level and the score threshold |
+| **dust limit** | smallest output Bitcoin nodes relay: 294 sat (P2WPKH), 330 sat (P2TR) |
+| **first-in first-out** | the rule assigning marked satoshis to outputs by position |
+| **indexer** | a program that applies these rules to the chain and reports the ledger |
+| **level `β`** | the lock's forgery target in bits (paper Table 1): 80 or 88 here |
+| **lock** | the PQSB-segwit script with pins; one per mint, spent once |
+| **marked satoshi** | a satoshi inside a range created by a valid mint; one unit |
+| **mint** | a candidate that meets all conditions on [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html) |
+| **nonce** | transaction fields the spender varies during the search; in practice `sequence` and `locktime` |
+| **opening** | a DER-encoded signature `(r, s)` whose HASH160 is a commitment; revealed when the lock is spent |
+| **pin** | a 32-byte value `SHA256(neighbouring opening)` that ties one of the first four positions to its neighbour [P4 §6.2] |
+| **position** | one of the nine checks the lock performs; each selects one commitment |
+| **R** | units per mint ([Constants](https://docs.pqgrind.com/reference/constants.html)) |
+| **range `[a, b)`** | marked satoshis `a` to `b − 1` of an output, counted from 0 |
+| **score** | `floor(ONE · 256^k · 2^256 / txid)`; layer-2 measure of the earlier drafts |
+| **short signature `T`** | the signature whose byte length `D_ℓ` the script checks; its size limit is what makes the search hard |
+| **unit** | one marked satoshi |
+| **wave** | a step of the issuance schedule; under Draft C, wave `n` asks for `n − 1` leading hex zeros and pays half the units of wave `n − 1` |
+| `x(½G)` | x-coordinate of half the secp256k1 generator; 21 significant bytes `3b78ce56…9c63`; used as the fixed `r` |
+
+---
+
+Source: https://docs.pqgrind.com/security.html
+
+# Security and risks
+
+## Threats to a mint in flight
+
+| Threat | Analysis | Mitigation |
+|---|---|---|
+| Front-running (copying a mint from the mempool) | Units go to output 0 of the same transaction, covered by every `SIGHASH_ALL` signature. Redirecting them needs a different valid spend of the same lock before confirmation: an in-flight forgery with a `β`-bit target [P4 §8.3], plus layer 2. | At 80 bits a forgery costs about 4 blocks of the whole network's work under the paper's mining-equivalence estimate (88 bits: about 1,060 blocks) [P4 §8.3]; see [Introduction](https://docs.pqgrind.com/index.html#why-the-lock-resists-quantum-attackers). 88-bit locks are accepted but earn no extra units. |
+| Fee bumping | Any change to the transaction voids the search. A second spend of the same lock reveals more openings. | Fix the fee before the search; never replace. |
+| Lock reuse | A spent lock's openings are public; anything later sent to its address is exposed. | Use each lock once. Tools must refuse reuse. |
+| Grover's algorithm | Quadratic speed-up gives ≈ `2^{β/2}` sequential steps (≈ `2^40` at 80 bits) [P4 §8.3]. | Only relevant once large quantum computers exist. |
+
+## Threats to the ledger
+
+| Threat | Analysis | Mitigation |
+|---|---|---|
+| Indexer divergence | Any difference in the nine conditions or in the state transition produces two ledgers. | Frozen text with hash; test vectors; a second independent indexer; published state digests (`not yet available`). |
+| Reorganisations | Replaced blocks can remove or re-judge mints. | Wait for confirmations; see [Reorganizations](https://docs.pqgrind.com/protocol/reorganizations.html). |
+| Careless wallets | Spending unit-carrying outputs as fee burns units. | [Holding units](https://docs.pqgrind.com/wallet/holding-units.html). |
+| Companion rune on the same output | Runes markets move the whole output; Runes transfers without edicts send all runes to the first output, unlike first-in first-out. | Split output 0 after minting; see [Companion rune](https://docs.pqgrind.com/concepts/companion-rune.html#hazards-for-holders). |
+| Runes tag reuse | Runes may assign tag `127` in future. | Pending freeze; a later Runes change could make old claims ambiguous on the Runes side only. |
+| Overlap edge case | Mint on an input already carrying units in `[0, R)`; see [State transition](https://docs.pqgrind.com/protocol/state-transition.html#open-issue-pending-freeze). | Pending freeze. |
+
+## Fairness and concentration
+
+| Factor | Analysis |
+|---|---|
+| Hardware | Output scales linearly with search speed. Expected trials per mint: [Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html). |
+| Faster private tools | The public reference miner (`not yet available`) will not be the fastest possible. Faster private implementations may exist, including the developers' own. |
+| Developer participation | The developers, the contributors and people they know may mint from the start and may sell. There is no allocation and no premine. |
+| Miners | A Bitcoin miner can include its own mints without paying fees to others and can order transactions in its block. Order matters at schedule boundaries and at the mint limit. Layer 2 gives miners nothing: block contents do not affect `txid`. |
+| Many mints per block | Block space caps throughput: ≈ 1M vB / ≈ 1,114 vB ≈ 890 mints in a block with nothing else in it. |
+| Early waves | Where difficulty is low, block space and fees, not search, decide who mints; see the observation on [Constants](https://docs.pqgrind.com/reference/constants.html#draft-a-expected-work-model-not-measurement). |
+
+## Things that are not reviewed
+
+- The PQSB construction: "has not been reviewed independently" [P4 §6.4].
+
+- The paper's measured implementations use `locktime` and `sequence` as the nonce, outside its formal nonce model [P4 §8.1, Remark 3].
+
+- This experiment's code and rules: no external review.
+
+- Relay and mining policy for this script type may change.
+
+## Economic risks
+
+- No value is promised. Units may be worth nothing.
+
+- Every mint pays Bitcoin fees whether or not it mints anything (`E07`, `E09` still pay).
+
+- There is no administrator who can reverse, refund or fix anything.
+
+---
+
+Source: https://docs.pqgrind.com/faq.html
+
+# FAQ
+
+**Is there a rune?**
+Optionally, a companion rune minted in the same runestone as a PQSB claim (claim Format B, pending freeze). Runes indexers see it; it is a separate asset that anyone can mint while its mint is open. See [Companion rune](https://docs.pqgrind.com/concepts/companion-rune.html).
+
+**Is this Espresso's token?**
+No. The lock comes from Espresso Systems' published paper. This experiment has no relationship with Espresso Systems or with any author of PQSB, PQB, QSB or Binohash, and none of them has reviewed it.
+
+**Who runs it?**
+Started by anonymous developers, run with anonymous contributors. There is no company. The developers, the contributors and people they know may mint from the start and may sell.
+
+**Is there a premine, presale or allocation?**
+No. Every unit comes from a mint that meets the rules on [Valid mint](https://docs.pqgrind.com/protocol/valid-mint.html).
+
+**Does Bitcoin verify the token?**
+Bitcoin verifies the lock (layer 1): an invalid spend never confirms. The transaction-ID condition and the units (layer 2) are checked only by indexers. See [Two layers of work](https://docs.pqgrind.com/concepts/two-layers-of-work.html).
+
+**How is this different from Atomicals bitwork?**
+Bitwork is a transaction-ID prefix checked only by the Atomicals indexer. Layer 2 here is similar. Layer 1 has no counterpart there: the spend is rejected by Bitcoin itself unless the search was done.
+
+**Why the first input?**
+The search binds the lock's spend to the whole transaction. Fixing the lock at input 0 and the units at output 0 makes the claim unambiguous.
+
+**Can I mint with a CPU?**
+Yes in the first two waves. The paper's model gives about 72 s per mint on an Apple M3 at 80 bits in wave 1 and 16 times that in wave 2, which needs one leading zero [P4 Table 1]. From wave 3 on each mint takes hours on a CPU, so GPUs do most of the work. How much a CPU gets also depends on fees and on everyone else's hardware ([Constants](https://docs.pqgrind.com/reference/constants.html)).
+
+**Can I mint now?**
+No. Rules are not frozen, no start height is set, and the public reference miner is `not yet available`.
+
+**What happens if my transaction confirms but is rejected?**
+The fee is paid, the lock is spent, no units are created. Check the code on [Error codes](https://docs.pqgrind.com/reference/error-codes.html).
+
+**Can I speed up a stuck mint?**
+Not by replacement. Child-pays-for-parent works: spend output 0 to your own address, with the unit input first and a plain fee input after it.
+
+**Which wallets work?**
+Any wallet works for holding Bitcoin. Protecting units requires coin control and care ([Holding units](https://docs.pqgrind.com/wallet/holding-units.html)). A wallet that recognises units is `not yet available`.
+
+**Where is the indexer?**
+A public endpoint is `not yet available`. The specification is complete enough to write your own; a second independent implementation is welcome.
+
+**Will the rules change after start?**
+No. After freeze, the published text and its hash are the rules. There is no key, vote or administrator to change them.
+
+**Does it resist quantum attackers?**
+The mint's lock does, within limits. It rests on hashes rather than on ECDSA: about 150 bits at rest, and `β` bits in flight, which Grover reduces to about `2^{β/2}` [P4 §8.3]. At 80 bits the in-flight level is low by design; see [Why the lock resists quantum attackers](https://docs.pqgrind.com/index.html#why-the-lock-resists-quantum-attackers). After the mint, units move on whatever outputs their holders choose, and ordinary addresses rely on ECDSA.
+
+---
+
+Source: https://docs.pqgrind.com/changelog.html
+
+# Changelog
+
+All entries are drafts. Nothing is frozen.
+
+## Draft v2 (December 2026)
+
+- Rewritten as a protocol description: notation, ordered validity conditions, exact score arithmetic, state-transition pseudocode, reorg rule.
+
+- Lock changed to PQSB-segwit **with pins** (79 commitments, 9 positions, 4 pins, 1,985-byte script); earlier drafts used a lock without pins.
+
+- Ledger changed from balances by address to units that follow satoshis first-in first-out; transfer claims removed.
+
+- Score defined in integer fixed point (`ONE = 2^16`) with display-order `txid`.
+
+- Difficulty fixed once per block.
+
+- Two issuance drafts collected on one page, [Constants and difficulty](https://docs.pqgrind.com/reference/constants.html), pending freeze.
+
+- Added: candidate definition, error codes (proposal), test vectors (inline), state-digest proposal, PSBT formats for listing and buying.
+
+- Proposed claim Format B: the claim as tag 127 inside a Runes runestone, optionally with a companion-rune mint in the same runestone ("dual mining"). Format A (13-byte direct push) remains what the test network runs.
+
+- Open items listed on the constants page.
+
+- Minting guide, troubleshooting, error code `E07`, judgment pseudocode, API examples and glossary moved to Draft C (leading hex zeros) and claim Format B. Test vectors for leading zeros and waves added. The score rule is kept for the earlier drafts.
+
+- Real data from PQGrind Labs' regtest record (80-bit, Format B) now backs the examples: the minting guide, byte layout, transfers, API and data-model examples, the official client page (commands, output, screenshots), fees, rehearsal findings, and test vectors L1–L6. The earlier test-network example is retired.
+
+- The introduction now leads with the mechanism: a new section, [Why the lock resists quantum attackers](https://docs.pqgrind.com/index.html#why-the-lock-resists-quantum-attackers), states what the lock relies on and what it does not promise. Issuance at a glance opens with the two layers and moved under Concepts.
+
+## Draft v1
+
+- First description centred on transaction-level proof of work; credited Atomicals bitwork as the precedent for indexer-checked transaction-ID work.
