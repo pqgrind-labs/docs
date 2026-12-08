@@ -5,6 +5,216 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glossary — PQGrind docs</title>
 <meta name="description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<link rel="canonical" href="https://docs.pqgrind.com/reference/glossary.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="PQGrind">
+<meta property="og:title" content="Glossary — PQGrind docs">
+<meta property="og:description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<meta property="og:url" content="https://docs.pqgrind.com/reference/glossary.html">
+<meta property="og:image" content="https://pqgrind.com/brand/share-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PQGrind Labs. Make a PQSB vault withdrawal with your own hands. Unofficial; not made, reviewed or endorsed by Espresso Systems.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@PQGrindlock">
+<meta name="twitter:title" content="Glossary — PQGrind docs">
+<meta name="twitter:description" content="PQGrind manual: rules, indexer, minting and wallets.">
+<meta name="twitter:image" content="https://pqgrind.com/brand/share-1200x630.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "DefinedTermSet",
+   "@id": "https://docs.pqgrind.com/reference/glossary.html",
+   "url": "https://docs.pqgrind.com/reference/glossary.html",
+   "name": "PQGrind manual glossary",
+   "description": "PQGrind manual: rules, indexer, minting and wallets.",
+   "inLanguage": "en",
+   "hasDefinedTerm": [
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-1",
+     "name": "candidate",
+     "description": "a confirmed transaction whose first runestone (output starting 6a5d) carries tag 127 and whose input 0 spends a P2WSH output; judged for validity",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-2",
+     "name": "claim",
+     "description": "the runestone 6a5d087fd0a2cd92b4a013 (Format B, proposed), optionally with a companion-rune mint; on the test network the 13-byte OP_RETURN 6a0b50515342024d5051534200 (Format A)",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-3",
+     "name": "commitment",
+     "description": "a 20-byte HASH160 value pushed by the lock script; one per prepared signature",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-4",
+     "name": "difficulty",
+     "description": "fixed per block. Draft C: the number of leading hex zeros the txid needs (zeros). Earlier drafts: a positive integer D setting the minimum level and the score threshold",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-5",
+     "name": "dust limit",
+     "description": "smallest output Bitcoin nodes relay: 294 sat (P2WPKH), 330 sat (P2TR)",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-6",
+     "name": "first-in first-out",
+     "description": "the rule assigning marked satoshis to outputs by position",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-7",
+     "name": "indexer",
+     "description": "a program that applies these rules to the chain and reports the ledger",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-8",
+     "name": "level β",
+     "description": "the lock's forgery target in bits (paper Table 1): 80 or 88 here",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-9",
+     "name": "lock",
+     "description": "the PQSB-segwit script with pins; one per mint, spent once",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-10",
+     "name": "marked satoshi",
+     "description": "a satoshi inside a range created by a valid mint; one unit",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-11",
+     "name": "mint",
+     "description": "a candidate that meets all conditions on Valid mint",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-12",
+     "name": "nonce",
+     "description": "transaction fields the spender varies during the search; in practice sequence and locktime",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-13",
+     "name": "opening",
+     "description": "a DER-encoded signature (r, s) whose HASH160 is a commitment; revealed when the lock is spent",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-14",
+     "name": "pin",
+     "description": "a 32-byte value SHA256(neighbouring opening) that ties one of the first four positions to its neighbour [P4 §6.2]",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-15",
+     "name": "position",
+     "description": "one of the nine checks the lock performs; each selects one commitment",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-16",
+     "name": "R",
+     "description": "units per mint (Constants)",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-17",
+     "name": "range [a, b)",
+     "description": "marked satoshis a to b − 1 of an output, counted from 0",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-18",
+     "name": "score",
+     "description": "floor(ONE · 256^k · 2^256 / txid); layer-2 measure of the earlier drafts",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-19",
+     "name": "short signature T",
+     "description": "the signature whose byte length D_ℓ the script checks; its size limit is what makes the search hard",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-20",
+     "name": "unit",
+     "description": "one marked satoshi",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-21",
+     "name": "wave",
+     "description": "a step of the issuance schedule; under Draft C, wave n asks for n − 1 leading hex zeros and pays half the units of wave n − 1",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    },
+    {
+     "@type": "DefinedTerm",
+     "@id": "https://docs.pqgrind.com/reference/glossary.html#term-22",
+     "name": "x(½G)",
+     "description": "x-coordinate of half the secp256k1 generator; 21 significant bytes 3b78ce56…9c63; used as the fixed r",
+     "inDefinedTermSet": "https://docs.pqgrind.com/reference/glossary.html"
+    }
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "PQGrind",
+     "item": "https://pqgrind.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Manual",
+     "item": "https://docs.pqgrind.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Glossary",
+     "item": "https://docs.pqgrind.com/reference/glossary.html"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<link rel="alternate" type="text/markdown" href="https://docs.pqgrind.com/llms.txt" title="Plain-text index for machines">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/tokens.css">
 <link rel="stylesheet" href="../assets/site.css">
