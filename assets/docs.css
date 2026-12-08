@@ -49,3 +49,6 @@
 .watch-box { max-width: 76ch; margin: var(--s-6) 0 var(--s-7); }
 .watch-box .eyebrow { margin-bottom: var(--s-3); }
 .demo-note { font-size: var(--text-xs); color: var(--fg-dim); margin-top: var(--s-3); line-height: 1.6; }
+.def-box { margin: var(--s-5) 0; padding: var(--s-4) var(--s-5); border-left: 3px solid var(--accent); background: var(--bg-raised); }
+.def-box p { margin: 0 0 var(--s-2); }
+.def-box p:last-child { margin: 0; }
